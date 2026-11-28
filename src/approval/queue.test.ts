@@ -37,7 +37,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" }, summary: "Initial Summary" } };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" }, } };
       },
       async listTransitions() {
         return [];
@@ -99,7 +99,7 @@ describe("approval queue", () => {
       },
       async getIssue() {
         reads += 1;
-        return { key: "ALPHA-1", fields: { status: { name: reads === 1 ? "To Do" : "Done" }, summary: "Initial Summary" } };
+        return { key: "ALPHA-1", fields: { status: { name: reads === 1 ? "To Do" : "Done" }, } };
       },
       async listTransitions() {
         return [];
@@ -190,7 +190,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" } };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" },  } };
       },
       async listTransitions() {
         return [];
@@ -272,6 +272,92 @@ describe("approval queue", () => {
     assert.equal((await store.getPending(id))?.status, "rejected");
   });
 
+  it("holds a comment and posts it once after approval", async () => {
+    const store = createMemoryStore();
+
+    const { token } = await seedProofAgent(store, {
+      name: "proof",
+      description: "",
+      createdBy: "admin",
+      allowedTools: ["jira_add_comment"],
+      allowedProjects: ["ALPHA"],
+      writeMode: "approve",
+      fieldAllowList: [],
+      rateLimit: { reads: 10, writes: 10, windowSeconds: 60 },
+      maxResults: 10,
+    });
+
+    let comments = 0;
+    let issueReads = 0;
+
+    const jira: JiraWork = {
+      async search() {
+        throw new Error("unexpected");
+      },
+
+      async getIssue(issueKey, fields) {
+        issueReads += 1;
+
+        assert.equal(issueKey, "ALPHA-1");
+        assert.deepEqual(fields, ["summary"]);
+
+        return {
+          key: issueKey,
+          fields: { summary: "Test issue" },
+        };
+      },
+
+      async listTransitions() {
+        throw new Error("unexpected");
+      },
+
+      async addComment(issueKey) {
+        assert.equal(issueKey, "ALPHA-1");
+        comments += 1;
+        return { id: "10002" };
+      },
+
+      async transition() {
+        throw new Error("unexpected");
+      },
+
+      async assign() {
+        throw new Error("unexpected");
+      },
+
+      async updateFields() {
+        throw new Error("unexpected");
+      },
+    };
+
+    const response = await handleMcp(
+      call(token, 1, { issueKey: "ALPHA-1", body: "Test comment" }, "jira_add_comment"),
+      { store, jira },
+    );
+
+    const body = JSON.parse(response.body) as {
+      result?: { structuredContent?: { status?: string } };
+    };
+
+    assert.equal(body.result?.structuredContent?.status, "pending_approval");
+    assert.equal(comments, 0);
+
+    const queue = await listApprovalQueue(store);
+    assert.equal(queue.length, 1);
+
+    const actionId = queue[0]!.id;
+    const approved = await approvePending(store, jira, actionId, "admin");
+
+    assert.equal(approved.ok, true);
+    assert.equal(issueReads, 1);
+    assert.equal(comments, 1);
+    assert.equal((await store.getPending(actionId))?.status, "approved");
+
+    const again = await approvePending(store, jira, actionId, "admin");
+    assert.equal(again.ok, false);
+    assert.equal(comments, 1);
+  });
+
   it("keeps an interrupted claim on the queue", async () => {
     const store = createMemoryStore();
     const { token } = await seedProofAgent(store, {
@@ -291,7 +377,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" }, };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" }}, };
       },
       async listTransitions() {
         return [];
@@ -371,7 +457,7 @@ async function heldTransition() {
       throw new Error("unexpected");
     },
     async getIssue() {
-      return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" } };
+      return { key: "ALPHA-1", fields: { status: { name: "To Do" }} };
     },
     async listTransitions() {
       return [];
