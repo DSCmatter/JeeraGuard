@@ -1,0 +1,10 @@
+{
+  "runId": "phase8-reject-dae5294d-9404-4e8c-a44d-85919a9bad30",
+  "endpoint": "redacted:JIRAGUARD_ENDPOINT",
+  "heldActionId": "act_e968b6528ffb17c4",
+  "issueKey": "SPIKE-1",
+  "statusName": "To Do",
+  "commentCount": 3,
+  "rejectProofCommentPresent": false,
+  "note": "MCP cannot read the admin audit log. The rejected audit event must be captured from the JiraGuard Audit tab."
+}
