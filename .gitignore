@@ -4,6 +4,7 @@ node_modules/
 # Build
 dist/
 build/
+mkdocs-site/site/
 *.tsbuildinfo
 .cursor/
 
