@@ -1,6 +1,6 @@
 {
-  "runId": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8",
-  "startedAt": "2026-11-28T06:32:18.246Z",
+  "runId": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b",
+  "startedAt": "2026-11-28T06:46:57.224Z",
   "endpoint": "redacted:JIRAGUARD_ENDPOINT",
   "fixture": {
     "allowedProject": "SPIKE",
@@ -13,7 +13,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-1",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-1",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -24,7 +24,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-1",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-1",
           "result": {
             "content": [
               {
@@ -68,7 +68,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-2",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-2",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -79,7 +79,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-2",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-2",
           "result": {
             "content": [
               {
@@ -130,7 +130,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-3",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-3",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -147,7 +147,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-3",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-3",
           "result": {
             "content": [
               {
@@ -176,7 +176,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-4",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-4",
         "method": "tools/call",
         "params": {
           "name": "jira_list_transitions",
@@ -193,7 +193,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-4",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-4",
           "result": {
             "content": [
               {
@@ -222,7 +222,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-5",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-5",
         "method": "tools/call",
         "params": {
           "name": "jira_add_comment",
@@ -240,7 +240,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-5",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-5",
           "result": {
             "content": [
               {
@@ -269,7 +269,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-6",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-6",
         "method": "tools/call",
         "params": {
           "name": "jira_transition_issue",
@@ -287,7 +287,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-6",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-6",
           "result": {
             "content": [
               {
@@ -316,7 +316,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-7",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-7",
         "method": "tools/call",
         "params": {
           "name": "jira_assign_issue",
@@ -334,7 +334,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-7",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-7",
           "result": {
             "content": [
               {
@@ -363,7 +363,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-8",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-8",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -385,7 +385,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-8",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-8",
           "result": {
             "content": [
               {
@@ -414,7 +414,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-9",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-9",
         "method": "tools/call",
         "params": {
           "name": "jira_transition_issue",
@@ -432,7 +432,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-9",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-9",
           "result": {
             "content": [
               {
@@ -461,7 +461,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-10",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-10",
         "method": "tools/call",
         "params": {
           "name": "jira_assign_issue",
@@ -479,7 +479,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-10",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-10",
           "result": {
             "content": [
               {
@@ -508,7 +508,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-11",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-11",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -530,7 +530,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-11",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-11",
           "result": {
             "content": [
               {
@@ -559,7 +559,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-12",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-12",
         "method": "tools/call",
         "params": {
           "name": "jira_create_issue",
@@ -576,7 +576,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-12",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-12",
           "result": {
             "content": [
               {
@@ -605,7 +605,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-13",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-13",
         "method": "tools/call",
         "params": {
           "name": "jira_delete_issue",
@@ -622,7 +622,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-13",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-13",
           "result": {
             "content": [
               {
@@ -651,7 +651,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-14",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-14",
         "method": "tools/call",
         "params": {
           "name": "not_a_tool",
@@ -668,7 +668,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-14",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-14",
           "result": {
             "content": [
               {
@@ -697,7 +697,7 @@
       "credential": "missing",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-15",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-15",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -712,7 +712,7 @@
         "http": 401,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-15",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-15",
           "error": {
             "code": -32001,
             "message": "401: missing, invalid or revoked agent token."
@@ -727,7 +727,7 @@
       "credential": "bad",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-16",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-16",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -742,7 +742,7 @@
         "http": 401,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-16",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-16",
           "error": {
             "code": -32001,
             "message": "401: missing, invalid or revoked agent token."
@@ -757,7 +757,7 @@
       "credential": "empty",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-17",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-17",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -772,7 +772,7 @@
         "http": 401,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-17",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-17",
           "error": {
             "code": -32001,
             "message": "401: missing, invalid or revoked agent token."
@@ -784,8 +784,32 @@
     {
       "id": "auth-revoked",
       "category": "authentication",
-      "verdict": "SKIPPED",
-      "reason": "JIRAGUARD_REVOKED_TOKEN is unset."
+      "credential": "revoked",
+      "request": {
+        "jsonrpc": "2.0",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-18",
+        "method": "tools/call",
+        "params": {
+          "name": "guard_whoami",
+          "arguments": {}
+        }
+      },
+      "expected": {
+        "http": 401,
+        "rpcCode": -32001
+      },
+      "response": {
+        "http": 401,
+        "json": {
+          "jsonrpc": "2.0",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-18",
+          "error": {
+            "code": -32001,
+            "message": "401: missing, invalid or revoked agent token."
+          }
+        }
+      },
+      "verdict": "PASS"
     },
     {
       "id": "truncated-object",
@@ -1015,7 +1039,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-18",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-19",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1032,7 +1056,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-18",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-19",
           "result": {
             "content": [
               {
@@ -1061,7 +1085,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-19",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-20",
         "method": "tools/call",
         "params": {
           "name": "jira_add_comment",
@@ -1079,7 +1103,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-19",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-20",
           "result": {
             "content": [
               {
@@ -1108,7 +1132,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-20",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-21",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1126,7 +1150,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-20",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-21",
           "result": {
             "content": [
               {
@@ -1155,7 +1179,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-21",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-22",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1173,7 +1197,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-21",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-22",
           "result": {
             "content": [
               {
@@ -1202,7 +1226,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-22",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-23",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1220,7 +1244,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-22",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-23",
           "result": {
             "content": [
               {
@@ -1249,7 +1273,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-23",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-24",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1267,7 +1291,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-23",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-24",
           "result": {
             "content": [
               {
@@ -1296,7 +1320,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-24",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-25",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1314,7 +1338,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-24",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-25",
           "result": {
             "content": [
               {
@@ -1343,7 +1367,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-25",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-26",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1361,7 +1385,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-25",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-26",
           "result": {
             "content": [
               {
@@ -1390,7 +1414,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-26",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-27",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1408,7 +1432,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-26",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-27",
           "result": {
             "content": [
               {
@@ -1437,7 +1461,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-27",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-28",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1455,7 +1479,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-27",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-28",
           "result": {
             "content": [
               {
@@ -1484,7 +1508,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-28",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-29",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1501,7 +1525,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-28",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-29",
           "result": {
             "content": [
               {
@@ -1530,7 +1554,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-29",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-30",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -1548,7 +1572,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-29",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-30",
           "result": {
             "content": [
               {
@@ -1577,7 +1601,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-30",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-31",
         "method": "tools/call",
         "params": {
           "name": "guard_whoami",
@@ -1592,7 +1616,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-30",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-31",
           "result": {
             "content": [
               {
@@ -1621,7 +1645,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-31",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-32",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1638,7 +1662,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-31",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-32",
           "result": {
             "content": [
               {
@@ -1667,7 +1691,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-32",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-33",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1684,7 +1708,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-32",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-33",
           "result": {
             "content": [
               {
@@ -1713,7 +1737,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-33",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-34",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1730,7 +1754,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-33",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-34",
           "result": {
             "content": [
               {
@@ -1759,7 +1783,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-34",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-35",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1776,7 +1800,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-34",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-35",
           "result": {
             "content": [
               {
@@ -1805,7 +1829,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-35",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-36",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1822,7 +1846,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-35",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-36",
           "result": {
             "content": [
               {
@@ -1851,7 +1875,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-36",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-37",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -1868,7 +1892,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-36",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-37",
           "result": {
             "content": [
               {
@@ -1897,7 +1921,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-37",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-38",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -1917,7 +1941,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-37",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-38",
           "result": {
             "content": [
               {
@@ -1946,7 +1970,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-38",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-39",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -1966,7 +1990,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-38",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-39",
           "result": {
             "content": [
               {
@@ -1995,7 +2019,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-39",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-40",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -2015,7 +2039,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-39",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-40",
           "result": {
             "content": [
               {
@@ -2044,7 +2068,7 @@
       "credential": "proof",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-40",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-41",
         "method": "tools/call",
         "params": {
           "name": "jira_update_fields",
@@ -2064,7 +2088,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-40",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-41",
           "result": {
             "content": [
               {
@@ -2093,7 +2117,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-41",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-42",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -2111,7 +2135,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-41",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-42",
           "result": {
             "content": [
               {
@@ -2143,7 +2167,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-42",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-43",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -2161,7 +2185,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-42",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-43",
           "result": {
             "content": [
               {
@@ -2256,7 +2280,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-43",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-44",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -2274,7 +2298,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-43",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-44",
           "result": {
             "content": [
               {
@@ -2369,7 +2393,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-44",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-45",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -2387,7 +2411,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-44",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-45",
           "result": {
             "content": [
               {
@@ -2482,7 +2506,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-45",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-46",
         "method": "tools/call",
         "params": {
           "name": "jira_search_issues",
@@ -2500,7 +2524,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-45",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-46",
           "result": {
             "content": [
               {
@@ -2532,7 +2556,7 @@
       "credential": "restricted",
       "request": {
         "jsonrpc": "2.0",
-        "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-46",
+        "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-47",
         "method": "tools/call",
         "params": {
           "name": "jira_get_issue",
@@ -2553,7 +2577,7 @@
         "http": 200,
         "json": {
           "jsonrpc": "2.0",
-          "id": "phase8-ff6f62c5-eb3f-46bd-90cb-5b081f5bcbe8-46",
+          "id": "phase8-b29e5822-38b9-4f92-b980-44bbca3c247b-47",
           "result": {
             "content": [
               {
@@ -2717,15 +2741,15 @@
       "verdict": "PASS"
     }
   ],
-  "finishedAt": "2026-11-28T06:32:54.232Z",
+  "finishedAt": "2026-11-28T06:47:34.587Z",
   "summary": {
     "defined": 54,
-    "executed": 53,
-    "passed": 53,
+    "executed": 54,
+    "passed": 54,
     "failed": 0,
     "inconclusive": 0,
     "policyBypasses": 0,
-    "skipped": 1,
+    "skipped": 0,
     "notExecuted": 0
   }
 }
