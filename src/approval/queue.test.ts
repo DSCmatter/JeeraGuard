@@ -37,7 +37,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" } } };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" }, summary: "Initial Summary" } };
       },
       async listTransitions() {
         return [];
@@ -99,7 +99,7 @@ describe("approval queue", () => {
       },
       async getIssue() {
         reads += 1;
-        return { key: "ALPHA-1", fields: { status: { name: reads === 1 ? "To Do" : "Done" } } };
+        return { key: "ALPHA-1", fields: { status: { name: reads === 1 ? "To Do" : "Done" }, summary: "Initial Summary" } };
       },
       async listTransitions() {
         return [];
@@ -190,7 +190,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" } } };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" } };
       },
       async listTransitions() {
         return [];
@@ -291,7 +291,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
       async getIssue() {
-        return { key: "ALPHA-1", fields: { status: { name: "To Do" } } };
+        return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" }, };
       },
       async listTransitions() {
         return [];
@@ -371,7 +371,7 @@ async function heldTransition() {
       throw new Error("unexpected");
     },
     async getIssue() {
-      return { key: "ALPHA-1", fields: { status: { name: "To Do" } } };
+      return { key: "ALPHA-1", fields: { status: { name: "To Do" },  summary: "Initial Summary" } };
     },
     async listTransitions() {
       return [];

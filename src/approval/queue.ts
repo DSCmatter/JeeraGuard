@@ -71,7 +71,7 @@ export async function approvePending(
     }
   } else {
     try {
-      await jira.getIssue(action.issueKey, []);
+      await jira.getIssue(action.issueKey, ["summary"]);
     } catch {
       await store.finishPending(action.id, "rejected", decidedBy);
       return { ok: false, reason: ISSUE_GONE };
