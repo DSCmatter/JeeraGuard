@@ -1,0 +1,40 @@
+▶ cloud jira
+  ✖ reads an issue without a projection and preserves explicit fields (4.7148ms)
+  ✔ sends the search jql and reads issue keys (0.4328ms)
+  ✔ reaches startAt 200 and keeps Jira's total (1.666ms)
+  ✔ hides the Jira body when the status is not ok (0.6044ms)
+✖ cloud jira (8.5472ms)
+ℹ tests 4
+ℹ suites 1
+ℹ pass 3
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 176.7043
+
+✖ failing tests:
+
+test at src\jira\cloud.test.ts:16:3
+✖ reads an issue without a projection and preserves explicit fields (4.7148ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+  +   '/issue/SPIKE-1?fields=',
+  -   '/issue/SPIKE-1',
+      '/issue/SPIKE-1?fields=summary,status'
+    ]
+
+      at TestContext.<anonymous> (file:///D:/Coding/codegeist_attlasian/src/jira/cloud.test.ts:26:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Promise.all (index 0)
+      at async Suite.run (node:internal/test_runner/test:1869:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ '/issue/SPIKE-1?fields=', '/issue/SPIKE-1?fields=summary,status' ],
+    expected: [ '/issue/SPIKE-1', '/issue/SPIKE-1?fields=summary,status' ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

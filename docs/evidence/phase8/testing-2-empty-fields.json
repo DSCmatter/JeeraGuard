@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":204,"result":{"content":[{"type":"text","text":"Denied: the call could not be checked. Retry later."}],"structuredContent":{"status":"error","data":{},"guard":{"flagged":false,"reasons":[]},"message":"Denied: the call could not be checked. Retry later."},"isError":true}}

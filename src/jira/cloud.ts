@@ -25,7 +25,8 @@ export function createCloudJira(request: JiraRequest): JiraWork {
       return searchPages(request, query);
     },
     async getIssue(issueKey, fields) {
-      const payload = await send(request, `/issue/${encodeURIComponent(issueKey)}?fields=${fields.join(",")}`);
+      const projection = fields.length > 0 ? `?fields=${fields.join(",")}` : "";
+      const payload = await send(request, `/issue/${encodeURIComponent(issueKey)}${projection}`);
       return issueFrom(payload);
     },
     async listTransitions(issueKey) {

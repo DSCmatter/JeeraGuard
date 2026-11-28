@@ -1,0 +1,13 @@
+									22 text field (edit) (settable, string) Address and search bar Description: Search Google or type a URL Value: developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/storage?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net ID: view_1012
+								656 document Developer console Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/storage?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net ID: RootWebArea
+																	812 hyperlink (link) Logs Logs Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/logs?installationContext=jiraguard.atlassian.net
+																	815 hyperlink (link) Custom metrics Custom metrics Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/metrics/custom/?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net
+																	819 hyperlink (link) Invocation metrics Invocation metrics Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/metrics/?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net
+																	822 hyperlink (link) API metrics API metrics Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/monitoring/metrics/api/?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net
+																	833 hyperlink (link) object store Object store Value: https://developer.atlassian.com/console/myapps/b44fbda8-59a3-49ab-81d9-2cb197daddc4/storage/object-store/monitor?environment=7a1df62e-e1f0-4953-b410-4f64d91f2b0d&installationContext=jiraguard.atlassian.net
+												951 button Environment: Development
+												1022 text field (edit) (settable, string) Search by key or value Description: Search by key or value Value: pending:act_fe960a1947411f74 ID: search-by-name-filter
+														1280 data item (item) pending:act_fe960a1947411f74
+														1281 data item (item) {"agentId":"agt_ebb67787ef0a66d0","args":{"before":null,"body":"JiraGuard smoke test comment. Safe to delete."},"createdAt":"2026-11-27T11:25:51.518Z","decidedAt":"2026-11-27T11:26:32.347Z","decidedBy":"712020:ee715c8e-61f8-4c38-b855-d0f46ceac863","diff":[{"after":"JiraGuard smoke test comment. Safe to delete.","before":null,"field":"body"}],"id":"act_fe960a1947411f74","issueKey":"SPIKE-1","status":"rejected","tool":"jira_add_comment"} Edit
+pending:act_fe960a1947411f74
+pending:act_fe960a1947411f74
