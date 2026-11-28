@@ -23,6 +23,60 @@ The original `.proof-token` file was copied into `.env` without displaying its v
 older `spike/mcp-webtrigger/.spike-token` returns 401 but is not documented as revocation,
 so it was not used to close any gate.
 
+## 1a. Creating agents and obtaining tokens
+
+All agent management happens in the JiraGuard app's **Agents** tab (reachable from Jira →
+Apps → JiraGuard). The page has an **Endpoint URL** field at the top; that value is
+`JIRAGUARD_ENDPOINT`.
+
+To create an agent and get its token:
+
+1. In **Create agent**, fill **Name**, **Description**, and **Projects** (comma-separated
+   project keys, e.g. `SPIKE`).
+2. Choose **Write mode** from `deny`, `approve`, or `allow`.
+3. Check the **Tools** boxes the agent may call.
+4. Click **Create agent**.
+5. A banner appears: **"Copy this token now. It is shown once."** Copy the value from the
+   read-only **Token** input into the matching key in `.env` immediately, then click
+   **Dismiss**. The token cannot be shown again. If it is lost, create a new agent and
+   update `.env`; there is no rotate/reveal button in the UI.
+
+Each agent card has its own **Projects**, **Tools**, and **Write mode** controls plus a
+**Save policy** button. Saving a policy keeps the same token. This is how `spike_test` was
+changed from `PROJ`/8 tools to `SPIKE`/5 tools without issuing a new token.
+
+The **Revoke** button on an agent card revokes that agent permanently. Its token then
+returns HTTP 401 with error `-32001` on the next call. Revocation is idempotent.
+
+Agents created for this session:
+
+| Agent | Projects | Tools | Write mode | `.env` key | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `spike_test` | `SPIKE` | `guard_whoami`, `jira_search_issues`, `jira_get_issue`, `jira_list_transitions`, `jira_add_comment` | `approve` | `JIRAGUARD_TOKEN` | policy edited in place; original token kept |
+| `proof` | `SPIKE` | all eight catalog tools | `allow` | `JIRAGUARD_PROOF_TOKEN` | token came from the gitignored `.proof-token` seed file, not the UI |
+| `phase8-revoke-2` | `SPIKE` | `guard_whoami` | `deny` | `JIRAGUARD_REVOKED_TOKEN` | created, token copied, then revoked for the matrix case |
+| `phase8-transition` | `SPIKE` | `guard_whoami`, `jira_get_issue`, `jira_list_transitions`, `jira_transition_issue` | `approve` | `JIRAGUARD_TRANSITION_TOKEN` | used for the held transition / Approve proof |
+
+To verify any token without exposing it, run a read-only `guard_whoami` call that prints
+only the policy:
+
+```
+node --env-file=.env -e "
+const t = process.env.JIRAGUARD_TOKEN;
+const r = await fetch(process.env.JIRAGUARD_ENDPOINT, {
+  method: 'POST',
+  headers: {'content-type': 'application/json', authorization: 'Bearer ' + t},
+  body: JSON.stringify({jsonrpc:'2.0', id:'who', method:'tools/call', params:{name:'guard_whoami', arguments:{}}})
+});
+const e = (await r.json()).result?.structuredContent;
+console.log(JSON.stringify({http:r.status, agent:e?.data?.agent, tools:e?.data?.allowedTools, projects:e?.data?.allowedProjects, writeMode:e?.data?.writeMode}));
+"
+```
+
+Replace `JIRAGUARD_TOKEN` with the key being checked. Never print the token itself.
+`.env` is gitignored and `.env.example` contains only empty keys; evidence files redact
+both tokens and the endpoint.
+
 ## 2. Offline verification
 
 | Command | Result |
