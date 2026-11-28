@@ -13,6 +13,19 @@ function http(status: number, body: string): JiraHttp {
 }
 
 describe("cloud jira", () => {
+  it("reads an issue without a projection and preserves explicit fields", async () => {
+    const paths: string[] = [];
+    const request: JiraRequest = async (path) => {
+      paths.push(path);
+      return http(200, JSON.stringify({ key: "SPIKE-1", fields: { summary: "notes" } }));
+    };
+    const jira = createCloudJira(request);
+    const issue = await jira.getIssue("SPIKE-1", []);
+    assert.deepEqual(issue, { key: "SPIKE-1", fields: { summary: "notes" } });
+    await jira.getIssue("SPIKE-1", ["summary", "status"]);
+    assert.deepEqual(paths, ["/issue/SPIKE-1", "/issue/SPIKE-1?fields=summary,status"]);
+  });
+
   it("sends the search jql and reads issue keys", async () => {
     const paths: string[] = [];
     const request: JiraRequest = async (path, init) => {
