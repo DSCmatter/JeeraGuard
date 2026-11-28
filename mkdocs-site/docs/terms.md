@@ -1,39 +1,43 @@
-# Terms of service — test draft
+# Terms of service
 
-!!! warning "Draft for reviewer evaluation"
-    These are short test terms published so a reviewer can complete the JiraGuard
-    installation check. They are not final legal terms and will be replaced before public
-    submission.
+These terms govern the use of JiraGuard on a Jira Cloud site. JiraGuard is operated by
+Vasant Mogia, Psionics. Questions can be sent to vasant.mogia@pisionics.tech.
 
-**Effective date:** 28 November 2026  
-**App owner:** Vasant Mogia, Pisionics
+## Description of the service
 
-## Purpose
+JiraGuard provides a way for AI agents to read Jira issues and propose writes under a site
+administrator's policy. It checks each call against the agent's allowed projects and tools,
+can hold writes for approval, and records outcomes in an audit log.
 
-JiraGuard provides a way for AI agents to read Jira issues and propose writes under a
-site admin's policy, with an approval queue and an audit log. This draft applies only to
-the evaluation install used by the reviewer.
+## Administrator responsibilities
 
-## Responsibilities
+The site administrator chooses which projects and tools each agent may use, selects the
+write mode for each agent, reviews pending writes, and revokes agents that should no longer
+be used. The administrator is responsible for the configuration of the app on that site.
 
-- The site admin chooses which projects and tools each agent may use, and decides whether
-  writes are held for approval or allowed immediately.
-- Anyone using an agent token is responsible for keeping it private. A lost token cannot
-  be revealed again; create a new agent instead.
-- Reviewers must not use this test install to process regulated, confidential, or
-  high-risk data.
+## Agent tokens
 
-## Availability and warranty
+A token is shown once when an agent is created and cannot be revealed again. Anyone holding
+a token must keep it private. If a token is lost or compromised, create a new agent and
+revoke the old one.
 
-The app is provided for evaluation "as is", without warranty of any kind. The app owner
-may disable sharing, revoke agents, or suspend the test install at any time.
+## Acceptable use
 
-## Atlassian terms
+JiraGuard must not be used to bypass an organization's access controls or to process data
+that the site administrator is not authorized to handle. Agents must be configured with the
+minimum projects and tools needed for their purpose.
 
-Use of the app is also subject to the Atlassian Cloud terms and the Atlassian Marketplace
-terms that apply to the site and to Forge apps. Nothing in this draft overrides those
+## Availability
+
+The app is provided on an "as is" basis. The app owner may disable sharing, revoke agents,
+or suspend the app if necessary.
+
+## Third-party terms
+
+Use of JiraGuard is also subject to the Atlassian Cloud terms and the Atlassian Marketplace
+terms that apply to the site and to Forge apps. Nothing in these terms overrides those
 terms.
 
 ## Contact
 
-Questions about this draft can be sent to vasant.mogia@pisionics.tech.
+Questions about these terms can be sent to vasant.mogia@pisionics.tech.

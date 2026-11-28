@@ -1,5 +1,5 @@
-site_name: JiraGuard — Test Policies
-site_description: Draft privacy and terms pages for the JiraGuard reviewer test
+site_name: JiraGuard
+site_description: Privacy policy and terms of service for JiraGuard
 site_url: https://dscmatter.github.io/JiraGuard/
 repo_url: https://github.com/DSCmatter/JiraGuard
 
@@ -10,17 +10,20 @@ theme:
     - content.code.copy
   palette:
     - scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-7
         name: Switch to dark mode
     - scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
         icon: material/brightness-4
         name: Switch to light mode
+
+extra_css:
+  - stylesheets/extra.css
 
 nav:
   - Home: index.md
@@ -28,6 +31,5 @@ nav:
   - Terms of service: terms.md
 
 markdown_extensions:
-  - admonition
   - toc:
       permalink: true

@@ -1,51 +1,57 @@
-# Privacy policy — test draft
+# Privacy policy
 
-!!! warning "Draft for reviewer evaluation"
-    This is a short test draft published so a reviewer can complete the JiraGuard
-    installation check. It is not a final legal policy and will be replaced before public
-    submission.
+This policy explains how JiraGuard handles information when it is installed on a Jira
+Cloud site. JiraGuard runs entirely on Atlassian's Forge platform. It does not operate its
+own servers and does not send Jira content to a service controlled by the app owner.
 
-**Effective date:** 28 November 2026  
-**App owner:** Vasant Mogia, Pisionics  
-**Contact:** vasant.mogia@pisionics.tech
+## Information the app accesses
 
-## What the app accesses
+With permission granted by the site administrator, JiraGuard reads Jira issues in the
+projects configured in an agent's policy. It calls the Jira REST API through Forge and does
+not access other Atlassian sites, products, or projects outside that policy.
 
-JiraGuard is installed as a Forge app in Jira Cloud. With permission from the site admin,
-it reads Jira issues only in the projects configured in an agent's policy. It calls the
-Jira REST API through Atlassian's Forge platform; it does not access other sites or
-products.
+Issue descriptions are treated as untrusted content. Before an agent receives them,
+JiraGuard wraps them with provenance and flags text that looks like injected instructions.
+The agent cannot use that text to bypass its policy.
 
-Jira issue descriptions are treated as untrusted content. Before they are sent to an
-agent, they are wrapped with provenance and flagged when injection-like instructions are
-detected.
+## Information the app stores
 
-## What the app stores
-
-JiraGuard stores the following in the Atlassian site's Forge Key-Value Store:
+JiraGuard stores the following in the site's Forge Key-Value Store:
 
 - **Agent registry:** agent ID, name, description, allowed projects, allowed tools, write
   mode, status, and a SHA-256 hash of the agent token.
-- **Audit events:** agent, tool, target issue, outcome, timestamp, injection flags, and
-  before/after values for approved writes.
-- **Approval queue:** pending, approved, and rejected write actions with their diffs.
+- **Audit events:** the agent, tool, target issue, outcome, timestamp, injection flags, and
+  before/after values for writes that were executed.
+- **Approval queue:** pending, approved, and rejected write actions together with their
+  proposed changes.
 
-Raw agent tokens are displayed once when an agent is created and are not stored. Only
-their hashes are kept, so a revoked token cannot be used again.
+Raw agent tokens are shown once when an agent is created and are never stored. Only their
+hashes are kept, so a revoked token cannot be used again.
 
-## What the app does not do
+## How the information is used
 
-- It does not sell personal data.
-- It does not use data for advertising or third-party analytics.
-- It does not send Jira content to an external service controlled by the app owner; all
-  app code and storage run inside Atlassian's Forge platform.
+The stored information is used to decide whether a call is allowed, to hold writes for
+approval, to show the admin console, and to produce the audit log. It is not sold, used for
+advertising, or used for third-party analytics.
 
-## Retention and control
+## Retention
 
-Data remains in the site's Forge storage until the app is uninstalled. A site admin can
-revoke any agent at any time, which blocks its token immediately. Uninstalling the app
-removes the site's app data through Forge's normal data lifecycle.
+Data remains in the site's Forge storage until the app is uninstalled. A site administrator
+can revoke an agent at any time; revocation takes effect on the next request. Uninstalling
+the app removes site data through Forge's normal data lifecycle.
+
+## Security
+
+Access to the app is controlled by the site administrator's Jira permissions and by each
+agent's token and policy. Tokens are hashed at rest. Because a token is displayed only once,
+anyone who has a token must keep it private; a lost token requires creating a new agent.
+
+## Your choices
+
+Site administrators control which projects and tools agents may use, choose the write mode
+for each agent, revoke agents, and uninstall the app. Issues outside an agent's allowed
+projects are not readable by that agent.
 
 ## Contact
 
-Questions about this draft can be sent to vasant.mogia@pisionics.tech.
+Questions about this policy can be sent to vasant.mogia@pisionics.tech.
