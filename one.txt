@@ -1,0 +1,7 @@
+The next step is not more feature code. It is turning the test into evidence.
+1. Approve the held write. Open Approvals and approve action act_fe960a1947411f74. Then the comment path is proven.
+2. Phase 8. Update docs/REQUIREMENTS_CHECK.md. It still says the product app is not built. Record P0-1 through P0-8 with the smoke output and screenshots. Add the adversarial table. The injection attempt in SPIKE-1 is already a fixture.
+3. Phase 9. Add rovo:action and rovo:skill over the same executor. The manifest has no Rovo modules today. Today is 27 Nov and the target package date is 19 Dec, so this phase is still due.
+4. Phase 10. Pick P1 items in keep order. fieldAllowList is enforced in src/gate/handle.ts. Rate limits, revert, issue panel, redact and block, audit export, and jira_create_issue are still missing.
+5. Marketplace track. Prepare the listing and get a review ticket. This bonus needs a human click, so start it early.
+6. Phase 11. Fill SUBMISSION.md. It still says the product app is not deployed and mentions a policy preset that does not exist. Add the disclosure table, fresh-site test, video under 5 minutes, secrets scan, and final category and bonus choices.

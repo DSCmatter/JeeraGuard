@@ -2237,6 +2237,9 @@ function isRecord3(value) {
 // src/product/proof.ts
 var TOKEN_HASH = /^[0-9a-f]{64}$/;
 async function ensureProofAgent(store2, spec) {
+  if (spec.tokenHash === "" && spec.project === "") {
+    return;
+  }
   if (!TOKEN_HASH.test(spec.tokenHash) || !isProjectKey(spec.project) || spec.name.trim() === "") {
     throw new Error("JiraGuard proof agent is not configured.");
   }

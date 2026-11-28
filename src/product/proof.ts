@@ -11,6 +11,9 @@ export type ProofSpec = {
 };
 
 export async function ensureProofAgent(store: RecordStore, spec: ProofSpec): Promise<void> {
+  if (spec.tokenHash === "" && spec.project === "") {
+    return;
+  }
   if (!TOKEN_HASH.test(spec.tokenHash) || !isProjectKey(spec.project) || spec.name.trim() === "") {
     throw new Error("JiraGuard proof agent is not configured.");
   }

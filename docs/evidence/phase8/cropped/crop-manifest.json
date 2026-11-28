@@ -1,0 +1,44 @@
+﻿[
+    {
+        "file":  "approvals-empty.png",
+        "before":  "1280x1392",
+        "after":  "1237x1319",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "approved-after-fix.png",
+        "before":  "1454x1385",
+        "after":  "1411x1312",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "held-action-rejected.png",
+        "before":  "1280x1392",
+        "after":  "1237x1319",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "held-after-fix.png",
+        "before":  "1454x1385",
+        "after":  "1411x1312",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "jira-comment-after-fix.png",
+        "before":  "1454x1385",
+        "after":  "1411x1312",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "testing-2-audit-after-click.png",
+        "before":  "1280x1392",
+        "after":  "1237x1319",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    },
+    {
+        "file":  "testing-2-held.png",
+        "before":  "1454x1385",
+        "after":  "1411x1312",
+        "crop":  "left 42, top 72, right 1, bottom 1"
+    }
+]
