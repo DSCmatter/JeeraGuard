@@ -5,6 +5,7 @@ import { DEFAULT_POLICY_LIMITS } from "../domain/records.ts";
 import type { JiraWork } from "../gate/handle.ts";
 import { RECENT_AUDIT_LIMIT, createMemoryStore, type AuditQuery, type RecordStore } from "../storage/memory.ts";
 import { handleAdmin, parseAccountId, type AdminDeps } from "./desk.ts";
+import { issueActivity } from "./issue-activity.ts";
 
 const ENDPOINT = "https://example.test/mcp";
 
@@ -20,6 +21,7 @@ function idleJira(): JiraWork {
     transition: fail,
     assign: fail,
     updateFields: fail,
+    createIssue: fail,
   };
 }
 
@@ -51,6 +53,117 @@ const createCommand = {
 };
 
 describe("admin desk", () => {
+  it("shows only the current issue's event metadata after checking Jira permission", async () => {
+    const store = createMemoryStore();
+    const created = await handleAdmin(depsFor(store), createCommand);
+    assert.equal(created.type, "created");
+    const agentId = created.desk.agents[0].id;
+    for (const issueKey of ["PROJ-1", "PROJ-2"]) {
+      await store.appendAudit({
+        agentId, tool: "jira_update_fields", issueKey, project: "PROJ", outcome: "allowed", reason: null,
+        before: { labels: ["private"] }, after: null, injectionFlagged: true, requestId: issueKey,
+      });
+    }
+    const denied = await issueActivity(store, "PROJ-1", async () => false);
+    assert.ok(denied.error);
+    const allowed = await issueActivity(store, "PROJ-1", async (key) => key === "PROJ-1");
+    assert.equal(allowed.events?.length, 1);
+    assert.equal(allowed.events[0].agent, "Inspector");
+    assert.equal(allowed.events[0].injectionFlagged, true);
+    assert.equal("before" in allowed.events[0], false);
+  });
+
+  it("restores recorded fields once and refuses a value changed in Jira", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    let labels = ["after"];
+    let writes = 0;
+    deps.jira.getIssue = async (key) => ({ key, fields: { labels } });
+    deps.jira.updateFields = async (_key, fields) => {
+      writes += 1;
+      assert.deepEqual(fields, { labels: ["before"] });
+      labels = ["before"];
+    };
+    const change = {
+      agentId: "agent",
+      tool: "jira_update_fields",
+      issueKey: "PROJ-1",
+      project: "PROJ",
+      outcome: "allowed" as const,
+      reason: null,
+      before: { labels: ["before"] },
+      after: { labels: ["after"] },
+      injectionFlagged: false,
+      requestId: "update",
+    };
+    const row = await store.appendAudit(change);
+    const results = await Promise.all([1, 2].map(() =>
+      handleAdmin(deps, { type: "revert", auditId: row.id }),
+    ));
+    assert.equal(results.filter((result) => result.type === "desk").length, 1);
+    assert.deepEqual(labels, ["before"]);
+    const [restored] = await store.listAudits({ outcome: "reverted" });
+    assert.equal(restored.requestId, row.id);
+    assert.deepEqual(restored.after, change.before);
+    const conflict = await store.appendAudit(change);
+    const rejected = await handleAdmin(deps, { type: "revert", auditId: conflict.id });
+    assert.equal(rejected.type, "rejected");
+    assert.match(rejected.reason, /Jira changed/);
+    assert.equal(writes, 1);
+  });
+
+  it("shows the rate alert even when the audit filter excludes the denied event", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const created = await handleAdmin(deps, createCommand);
+    assert.equal(created.type, "created");
+    await store.appendAudit({
+      agentId: created.desk.agents[0].id, tool: "guard_whoami", issueKey: null, project: null,
+      outcome: "denied", reason: "rate_limit", before: null, after: null, injectionFlagged: false, requestId: "limited",
+    });
+    const filtered = await handleAdmin(deps, { type: "filterAudit", filter: { outcome: "allowed" } });
+    assert.equal(filtered.type, "desk");
+    assert.deepEqual(filtered.desk.audit.events, []);
+    assert.deepEqual(filtered.desk.rateLimitedAgents, ["Inspector"]);
+  });
+
+  it("sets the injection mode per agent and rejects unsupported modes", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const result = await handleAdmin(deps, { ...createCommand, injectionMode: "redact" });
+    assert.equal(result.type, "created");
+    const { id } = result.desk.agents[0];
+    const save = { ...createCommand, type: "savePolicy", agentId: id };
+    assert.equal((await handleAdmin(deps, { ...save, injectionMode: "unknown" })).type, "rejected");
+    const saved = await handleAdmin(deps, { ...save, injectionMode: "block" });
+    assert.equal(saved.type, "desk");
+    const policy = saved.desk.agents[0].policy;
+    assert.equal(policy.kind, "set");
+    assert.equal(policy.injectionMode, "block");
+  });
+
+  it("exports the applied filters in JSON and CSV with spreadsheet-safe cells", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const event = {
+      ts: "2026-11-30T12:00:00.000Z", agentId: "agent", tool: "jira_get_issue",
+      issueKey: "PROJ-1", project: "PROJ", outcome: "allowed" as const, reason: null,
+      before: null, after: null, injectionFlagged: true, requestId: '=1+"quoted"',
+    };
+    await store.appendAudit(event);
+    await store.appendAudit({ ...event, injectionFlagged: false, requestId: "excluded" });
+    await store.appendAudit({ ...event, ts: "2026-11-29T12:00:00.000Z", requestId: "out of range" });
+    const filter = { from: "2026-11-30", to: "2026-11-30", injectionFlagged: true };
+    const json = await handleAdmin(deps, { type: "exportAudit", filter, format: "json" });
+    assert.equal(json.type, "export");
+    assert.equal(JSON.parse(json.content).length, 1);
+    assert.equal(JSON.parse(json.content)[0].requestId, event.requestId);
+    const csv = await handleAdmin(deps, { type: "exportAudit", filter, format: "csv" });
+    assert.equal(csv.type, "export");
+    assert.match(csv.content, /"'=1\+""quoted"""/);
+    assert.doesNotMatch(csv.content, /excluded|out of range/);
+  });
+
   it("returns the token only on create, and the card has no token hash", async () => {
     const store = createMemoryStore();
     const deps = depsFor(store);

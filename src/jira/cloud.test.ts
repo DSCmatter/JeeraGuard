@@ -13,6 +13,39 @@ function http(status: number, body: string): JiraHttp {
 }
 
 describe("cloud jira", () => {
+  it("creates an issue with Jira REST fields and a multiline description", async () => {
+    const request: JiraRequest = async (path, init) => {
+      assert.equal(path, "/issue");
+      assert.equal(init?.method, "POST");
+      assert.deepEqual(init?.body, { fields: {
+        project: { key: "SPIKE" },
+        issuetype: { id: "10001" },
+        summary: "Phase 10 proof",
+        description: {
+          type: "doc", version: 1, content: [
+            { type: "paragraph", content: [{ type: "text", text: "First" }] },
+            { type: "paragraph", content: [{ type: "text", text: "Second" }] },
+          ],
+        },
+      } });
+      return http(201, '{"key":"SPIKE-42"}');
+    };
+    assert.deepEqual(await createCloudJira(request).createIssue({
+      project: "SPIKE", issueType: "10001", summary: "Phase 10 proof", description: "First\nSecond",
+    }), { issueKey: "SPIKE-42" });
+  });
+
+  it("returns the destination status for a transition executed by ID", async () => {
+    const request: JiraRequest = async (path, init) => {
+      assert.equal(path, "/issue/SPIKE-1/transitions");
+      if (!init) return http(200, '{"transitions":[{"id":"31","name":"Start","to":{"name":"In Progress"}}]}');
+      assert.equal(init.method, "POST");
+      assert.deepEqual(init.body, { transition: { id: "31" } });
+      return http(204, "");
+    };
+    assert.equal(await createCloudJira(request).transition("SPIKE-1", { transitionId: "31" }), "In Progress");
+  });
+
   it("reads an issue without a projection and preserves explicit fields", async () => {
     const paths: string[] = [];
     const request: JiraRequest = async (path) => {

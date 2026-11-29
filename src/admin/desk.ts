@@ -1,19 +1,24 @@
 import { approvePending, listApprovalQueue, rejectPending, type QueueRow } from "../approval/queue.ts";
 import { registerAgent, revokeAgent } from "../auth/token.ts";
+import { canRevert, revertAudit } from "./revert.ts";
+import { serializeAudit, type AuditFormat } from "./audit-export.ts";
 import {
   AUDIT_OUTCOMES,
   DEFAULT_POLICY_LIMITS,
+  INJECTION_MODES,
   WRITE_MODES,
   isProjectKey,
   type AgentRecord,
   type AuditEvent,
   type AuditOutcome,
   type InjectionCode,
+  type InjectionMode,
   type Json,
   type PolicyRecord,
   type WriteMode,
 } from "../domain/records.ts";
 import { catalogToolNames, type JiraWork } from "../gate/handle.ts";
+import { RATE_LIMIT_REASON } from "../policy/rate-limit.ts";
 import { auditMatches, type AuditQuery, type RecordStore } from "../storage/memory.ts";
 
 export type AccountId = string & { readonly __brand: "AccountId" };
@@ -37,7 +42,7 @@ export type AdminDeps = {
 };
 
 export type VisiblePolicy =
-  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode; allowLabels: boolean }
+  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode; allowLabels: boolean; injectionMode: InjectionMode }
   | { kind: "missing" };
 
 export type AgentCard = {
@@ -66,6 +71,7 @@ export type AuditCard = {
   injectionCodes: InjectionCode[];
   reasonText: string;
   requestId: string;
+  canRevert: boolean;
 };
 
 export type AuditFilter = {
@@ -83,6 +89,7 @@ export type DeskSnapshot = {
   outcomes: AuditOutcome[];
   agents: AgentCard[];
   approvals: QueueRow[];
+  rateLimitedAgents: string[];
   audit: {
     events: AuditCard[];
     empty: "setup" | "no-match" | "rows";
@@ -99,6 +106,7 @@ export type AdminCommand =
       allowedTools: string[];
       writeMode: WriteMode;
       allowLabels?: boolean;
+      injectionMode?: InjectionMode;
     }
   | {
       type: "savePolicy";
@@ -107,21 +115,24 @@ export type AdminCommand =
       allowedTools: string[];
       writeMode: WriteMode;
       allowLabels?: boolean;
+      injectionMode?: InjectionMode;
     }
   | { type: "revoke"; agentId: string }
   | { type: "decide"; actionId: string; verdict: "approve" | "reject" }
-  | { type: "filterAudit"; filter: AuditFilter };
+  | { type: "revert"; auditId: string }
+  | { type: "filterAudit"; filter: AuditFilter }
+  | { type: "exportAudit"; filter: AuditFilter; format: AuditFormat };
 
 export type AdminResult =
   | { type: "desk"; desk: DeskSnapshot }
   | { type: "created"; token: string; desk: DeskSnapshot }
+  | { type: "export"; format: AuditFormat; content: string }
   | { type: "rejected"; reason: string; desk: DeskSnapshot | null };
 
 const FORBIDDEN_KEYS = new Set([
   "fieldAllowList",
   "rateLimit",
   "maxResults",
-  "injectionMode",
   "decidedBy",
   "endpointUrl",
   "token",
@@ -147,6 +158,7 @@ type PolicyFields = {
   allowedTools: string[];
   writeMode: WriteMode;
   allowLabels?: boolean;
+  injectionMode?: InjectionMode;
 };
 
 type Parsed = { ok: true; command: AdminCommand } | { ok: false; reason: string };
@@ -161,9 +173,15 @@ export async function handleAdmin(deps: AdminDeps, payload: unknown): Promise<Ad
       return { type: "desk", desk: await buildDesk(deps, {}) };
     case "filterAudit":
       return { type: "desk", desk: await buildDesk(deps, parsed.command.filter) };
+    case "exportAudit": {
+      const { filter, format } = parsed.command;
+      const events = await deps.store.listAudits(toQuery(filter));
+      return { type: "export", format, content: serializeAudit(events, format) };
+    }
     case "createAgent":
     case "savePolicy":
     case "revoke":
+    case "revert":
     case "decide": {
       if (deps.actor === null) {
         return { type: "rejected", reason: SIGN_IN, desk: await buildDesk(deps, {}) };
@@ -180,7 +198,7 @@ export async function handleAdmin(deps: AdminDeps, payload: unknown): Promise<Ad
 async function runWrite(
   deps: AdminDeps,
   actor: AccountId,
-  command: Exclude<AdminCommand, { type: "open" } | { type: "filterAudit" }>,
+  command: Exclude<AdminCommand, { type: "open" | "filterAudit" | "exportAudit" }>,
 ): Promise<AdminResult> {
   switch (command.type) {
     case "createAgent":
@@ -191,6 +209,11 @@ async function runWrite(
       return revoke(deps, command.agentId);
     case "decide":
       return decide(deps, actor, command);
+    case "revert": {
+      const result = await revertAudit(deps.store, deps.jira, command.auditId, actor);
+      const desk = await buildDesk(deps, {});
+      return result.ok ? { type: "desk", desk } : { type: "rejected", reason: result.reason, desk };
+    }
     default: {
       const unreachable: never = command;
       return unreachable;
@@ -210,7 +233,7 @@ async function createAgent(
     fieldAllowList: command.allowLabels ? ["labels"] : [...DEFAULT_POLICY_LIMITS.fieldAllowList],
     rateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
     maxResults: DEFAULT_POLICY_LIMITS.maxResults,
-    injectionMode: DEFAULT_POLICY_LIMITS.injectionMode,
+    injectionMode: command.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode,
   });
   const registered = await registerAgent(deps.store, {
     name: command.name,
@@ -236,11 +259,13 @@ async function savePolicy(
   const fieldAllowList = command.allowLabels === undefined
     ? [...current.fieldAllowList]
     : [...current.fieldAllowList.filter((field) => field !== "labels"), ...(command.allowLabels ? ["labels"] : [])];
+  const injectionMode = command.injectionMode ?? current.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode;
   if (
     sameList(current.fieldAllowList, fieldAllowList) &&
     sameList(current.allowedProjects, command.allowedProjects) &&
     sameList(current.allowedTools, command.allowedTools) &&
-    current.writeMode === command.writeMode
+    current.writeMode === command.writeMode &&
+    current.injectionMode === injectionMode
   ) {
     return { type: "desk", desk: await buildDesk(deps, {}) };
   }
@@ -251,7 +276,7 @@ async function savePolicy(
     fieldAllowList,
     rateLimit: { ...current.rateLimit },
     maxResults: current.maxResults,
-    injectionMode: current.injectionMode,
+    injectionMode,
   });
   const attached = await attachPolicy(deps.store, agent.id, policy.id);
   if (!attached) {
@@ -320,8 +345,21 @@ function parseCommand(payload: unknown): Parsed {
       return parseRevoke(payload);
     case "decide":
       return parseDecide(payload);
+    case "revert":
+      return typeof payload.auditId === "string" && /^evt_[a-f0-9]+$/.test(payload.auditId)
+        ? { ok: true, command: { type: "revert", auditId: payload.auditId } }
+        : { ok: false, reason: BAD_ACTION };
     case "filterAudit":
       return parseFilter(payload);
+    case "exportAudit": {
+      if (payload.format !== "json" && payload.format !== "csv") {
+        return { ok: false, reason: BAD_ACTION };
+      }
+      const parsed = parseFilter(payload);
+      return parsed.ok
+        ? { ok: true, command: { ...parsed.command, type: "exportAudit", format: payload.format } }
+        : parsed;
+    }
     default:
       return { ok: false, reason: BAD_ACTION };
   }
@@ -377,7 +415,9 @@ function parseDecide(payload: Record<string, unknown>): Parsed {
   return { ok: true, command: { type: "decide", actionId: payload.actionId, verdict: payload.verdict } };
 }
 
-function parseFilter(payload: Record<string, unknown>): Parsed {
+function parseFilter(payload: Record<string, unknown>):
+  | { ok: true; command: Extract<AdminCommand, { type: "filterAudit" }> }
+  | { ok: false; reason: string } {
   if (payload.filter === undefined) {
     return { ok: true, command: { type: "filterAudit", filter: {} } };
   }
@@ -428,12 +468,24 @@ function parsePolicyFields(payload: Record<string, unknown>): { ok: true; fields
   const projects = stringArray(payload.allowedProjects);
   const tools = stringArray(payload.allowedTools);
   if (!projects || !tools || !isWriteMode(payload.writeMode) ||
-      (payload.allowLabels !== undefined && typeof payload.allowLabels !== "boolean")) {
+      (payload.allowLabels !== undefined && typeof payload.allowLabels !== "boolean") ||
+      (payload.injectionMode !== undefined && !isInjectionMode(payload.injectionMode))) {
     return { ok: false, reason: BAD_FORM };
   }
   const normalized = normalizePolicy(projects, tools, payload.writeMode);
   if (!normalized.ok) return normalized;
-  return { ok: true, fields: { ...normalized.fields, ...(typeof payload.allowLabels === "boolean" ? { allowLabels: payload.allowLabels } : {}) } };
+  return {
+    ok: true,
+    fields: {
+      ...normalized.fields,
+      allowLabels: payload.allowLabels,
+      injectionMode: payload.injectionMode,
+    },
+  };
+}
+
+function isInjectionMode(value: unknown): value is InjectionMode {
+  return INJECTION_MODES.some((mode) => mode === value);
 }
 
 function normalizePolicy(
@@ -533,8 +585,10 @@ async function buildDesk(deps: AdminDeps, filter: AuditFilter): Promise<DeskSnap
   const approvals = await listApprovalQueue(deps.store);
   const recent = await deps.store.recentAudits();
   const events = recent.filter((event) => auditMatches(event, toQuery(filter)));
+  const revertedIds = new Set(recent.filter((event) => event.outcome === "reverted").map((event) => event.requestId));
   const policyById = new Map(policies.map((policy) => [policy.id, policy]));
   const nameById = new Map(agents.map((agent) => [agent.id, agent.name]));
+  const throttled = new Set(recent.filter((event) => event.reason === RATE_LIMIT_REASON).map((event) => event.agentId));
   const ordered = [...agents].sort((left, right) =>
     left.created_at < right.created_at ? 1 : left.created_at > right.created_at ? -1 : 0,
   );
@@ -549,8 +603,9 @@ async function buildDesk(deps: AdminDeps, filter: AuditFilter): Promise<DeskSnap
     outcomes: [...AUDIT_OUTCOMES],
     agents: cards,
     approvals,
+    rateLimitedAgents: [...throttled].map((id) => nameById.get(id) ?? id),
     audit: {
-      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown")),
+      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown", revertedIds)),
       empty: events.length > 0 ? "rows" : filterIsSet(filter) ? "no-match" : "setup",
     },
   };
@@ -591,12 +646,16 @@ function toCard(agent: AgentRecord, policy: PolicyRecord | null, lastUsedAt: str
           allowedTools: [...policy.allowedTools],
           writeMode: policy.writeMode,
           allowLabels: policy.fieldAllowList.includes("labels"),
+          injectionMode: policy.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode,
         }
       : { kind: "missing" },
   };
 }
 
 function auditReasonText(reason: string | null, codes: readonly InjectionCode[]): string {
+  if (reason === RATE_LIMIT_REASON) {
+    return "Rate limit reached";
+  }
   const injection = codes.length > 0 ? `injection: ${codes.join(", ")}` : "";
   if (reason && injection) {
     return `${reason}; ${injection}`;
@@ -604,7 +663,7 @@ function auditReasonText(reason: string | null, codes: readonly InjectionCode[])
   return reason || injection;
 }
 
-function toAuditCard(event: AuditEvent, agentName: string): AuditCard {
+function toAuditCard(event: AuditEvent, agentName: string, revertedIds: ReadonlySet<string>): AuditCard {
   return {
     id: event.id,
     ts: event.ts,
@@ -621,5 +680,6 @@ function toAuditCard(event: AuditEvent, agentName: string): AuditCard {
     injectionCodes: event.injectionCodes,
     reasonText: auditReasonText(event.reason, event.injectionCodes),
     requestId: event.requestId,
+    canRevert: !revertedIds.has(event.id) && canRevert(event),
   };
 }

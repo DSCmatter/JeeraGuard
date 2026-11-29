@@ -2,6 +2,7 @@ import { asApp, asUser, route, webTrigger } from "@forge/api";
 import { makeResolver, type Request } from "@forge/resolver";
 import { Filter, FilterConditions, ForgeKvsAPIError, kvs, WhereConditions } from "@forge/kvs";
 import { handleAdmin, parseAccountId } from "../admin/desk.ts";
+import { issueActivity } from "../admin/issue-activity.ts";
 import { handleMcp, type WebtriggerRequest, type WebtriggerResponse } from "../gate/handle.ts";
 import { createCloudJira, type JiraHttp } from "../jira/cloud.ts";
 import { ensureProofAgent } from "./proof.ts";
@@ -124,6 +125,16 @@ export const adminResolver = makeResolver({
   },
 });
 
+export const issueActivityResolver = makeResolver({
+  async loadIssueActivity(request: Request) {
+    const extension = request.context.extension as { issue?: { key?: unknown } } | undefined;
+    return issueActivity(store, extension?.issue?.key, async (key) => {
+      const response = await asUser().requestJira(route`/rest/api/3/issue/${key}?fields=project`);
+      return response.ok;
+    });
+  },
+});
+
 async function callerIsAdmin(): Promise<boolean> {
   try {
     const response = await asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, {
@@ -159,6 +170,9 @@ async function requestJira(path: string, init?: { method?: string; body?: unknow
   };
   if (path === "/search/jql") {
     return asApp().requestJira(route`/rest/api/3/search/jql`, options);
+  }
+  if (path === "/issue" && method === "POST") {
+    return asApp().requestJira(route`/rest/api/3/issue`, options);
   }
   const comment = /^\/issue\/([^/]+)\/comment$/.exec(path);
   if (comment) {

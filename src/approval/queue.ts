@@ -1,12 +1,14 @@
 import type { Json, PendingAction } from "../domain/records.ts";
-import { executeAllowed, readBefore, type JiraWork, type ToolCall } from "../gate/handle.ts";
+import { completedWriteAfter, executeAllowed, executedIssueKey, readBefore, type JiraWork, type ToolCall } from "../gate/handle.ts";
+import { decide } from "../policy/decide.ts";
 import type { RecordStore } from "../storage/memory.ts";
 
 export type QueueRow = {
   id: string;
   agentId: string;
   agentName: string;
-  issueKey: string;
+  issueKey: string | null;
+  project: string | null;
   tool: string;
   diff: PendingAction["diff"];
   status: "pending" | "claimed" | "uncertain";
@@ -31,6 +33,7 @@ export async function listApprovalQueue(store: RecordStore): Promise<QueueRow[]>
       agentId: action.agentId,
       agentName: agent?.name ?? "unknown",
       issueKey: action.issueKey,
+      project: actionProject(action),
       tool: action.tool,
       diff: action.diff,
       status: action.status,
@@ -57,7 +60,14 @@ export async function approvePending(
     return { ok: false, reason: NOT_WAITING };
   }
   const storedBefore = snapshot(action.args.before);
-  if (storedBefore) {
+  if (call.tool === "jira_create_issue") {
+    const decision = decide(policy, { tool: call.tool, project: call.project });
+    if (agent.status !== "active" || decision.kind === "deny") {
+      await store.finishPending(action.id, "rejected", decidedBy);
+      await store.appendAudit(audit(action, "rejected", "policy_changed", null, null));
+      return { ok: false, reason: "The agent policy no longer permits creating this issue." };
+    }
+  } else if (storedBefore) {
     let current: Record<string, Json> | null;
     try {
       current = await readBefore(jira, call);
@@ -71,14 +81,21 @@ export async function approvePending(
     }
   } else {
     try {
-      await jira.getIssue(action.issueKey, ["summary"]);
+      if (!("issueKey" in call)) {
+        return { ok: false, reason: NOT_WAITING };
+      }
+      await jira.getIssue(call.issueKey, ["summary"]);
     } catch {
       await store.finishPending(action.id, "rejected", decidedBy);
       return { ok: false, reason: ISSUE_GONE };
     }
   }
+  let createdKey: string | null = null;
+  let after = afterFrom(action);
   try {
-    await executeAllowed(call, agent, policy, jira);
+    const result = await executeAllowed(call, agent, policy, jira);
+    if (call.tool === "jira_create_issue") createdKey = executedIssueKey(result);
+    after = completedWriteAfter(result, after);
   } catch {
     await store.finishPending(action.id, "uncertain", decidedBy);
     await store.appendAudit(audit(action, "uncertain", "uncertain", storedBefore, afterFrom(action)));
@@ -88,7 +105,7 @@ export async function approvePending(
   if (!finished) {
     return { ok: false, reason: NOT_WAITING };
   }
-  await store.appendAudit(audit(action, "approved", null, storedBefore, afterFrom(action)));
+  await store.appendAudit(audit(action, "approved", null, storedBefore, after, createdKey));
   return { ok: true };
 }
 
@@ -111,6 +128,17 @@ export async function rejectPending(
 
 function callFrom(action: PendingAction): ToolCall | null {
   const args = action.args;
+  if (action.tool === "jira_create_issue") {
+    const { project, issueType, summary, description } = args;
+    if (typeof project === "string" && typeof issueType === "string" && typeof summary === "string" &&
+        (description === undefined || typeof description === "string")) {
+      return { tool: action.tool, project, issueType, summary, description };
+    }
+    return null;
+  }
+  if (!action.issueKey) {
+    return null;
+  }
   switch (action.tool) {
     case "jira_add_comment":
       return typeof args.body === "string"
@@ -160,13 +188,13 @@ function audit(
   reason: string | null,
   before: Record<string, Json> | null,
   after: Record<string, Json> | null,
+  createdKey: string | null = null,
 ) {
-  const project = /^([A-Z][A-Z0-9_]+)-\d+$/.exec(action.issueKey)?.[1] ?? null;
   return {
     agentId: action.agentId,
     tool: action.tool,
-    issueKey: action.issueKey,
-    project,
+    issueKey: createdKey ?? action.issueKey,
+    project: actionProject(action),
     outcome,
     reason,
     before,
@@ -174,4 +202,11 @@ function audit(
     injectionFlagged: false,
     requestId: action.id,
   };
+}
+
+function actionProject(action: PendingAction): string | null {
+  if (action.tool === "jira_create_issue" && typeof action.args.project === "string") {
+    return action.args.project;
+  }
+  return action.issueKey?.match(/^([A-Z][A-Z0-9_]+)-\d+$/)?.[1] ?? null;
 }

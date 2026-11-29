@@ -37,6 +37,7 @@ function tabId(label) {
 
 export default function App() {
   const pending = useRef(false);
+  const appliedAuditFilter = useRef({});
   const tabRefs = useRef([]);
   const [tab, setTab] = useState(0);
   const [locked, setLocked] = useState(false);
@@ -49,6 +50,7 @@ export default function App() {
   const [tools, setTools] = useState(["guard_whoami"]);
   const [writeMode, setWriteMode] = useState("approve");
   const [allowLabels, setAllowLabels] = useState(false);
+  const [injectionMode, setInjectionMode] = useState("annotate");
   const [auditAgent, setAuditAgent] = useState("");
   const [auditOutcome, setAuditOutcome] = useState("");
   const [auditFrom, setAuditFrom] = useState("");
@@ -90,6 +92,21 @@ export default function App() {
       setLocked(true);
       try {
         const result = await invoke("run", command);
+        if (result?.type === "export") {
+          downloadAudit(result.format, result.content);
+          setNotice(null);
+          return;
+        }
+        if (result?.desk) {
+          appliedAuditFilter.current = command.type === "filterAudit" ? command.filter : {};
+          if (Object.keys(appliedAuditFilter.current).length === 0) {
+            setAuditAgent("");
+            setAuditOutcome("");
+            setAuditFrom("");
+            setAuditTo("");
+            setAuditInjection(false);
+          }
+        }
         accept(result);
       } catch {
         setNotice("The page could not reach JiraGuard.");
@@ -118,6 +135,7 @@ export default function App() {
       allowedTools: tools,
       writeMode,
       allowLabels,
+      injectionMode,
     });
   }
 
@@ -142,11 +160,6 @@ export default function App() {
   }
 
   function clearAudit() {
-    setAuditAgent("");
-    setAuditOutcome("");
-    setAuditFrom("");
-    setAuditTo("");
-    setAuditInjection(false);
     void run({ type: "filterAudit", filter: {} });
   }
 
@@ -178,6 +191,11 @@ export default function App() {
         <p className="notice notice-error" role="alert">
           {notice}
         </p>
+      ) : null}
+      {desk?.rateLimitedAgents?.length > 0 ? (
+        <div className="notice notice-warning" role="status">
+          Recently throttled agents: {desk.rateLimitedAgents.join(", ")}.{" "}
+        </div>
       ) : null}
       {token ? (
         <section className="notice notice-success" aria-labelledby="token-heading">
@@ -292,6 +310,7 @@ export default function App() {
                       </select>
                     </div>
                   </div>
+                  <InjectionModePicker id="new-injection-mode" value={injectionMode} onChange={setInjectionMode} />
                   <fieldset className="fieldset">
                     <legend className="label">Tools</legend>
                     <div className="checks">
@@ -339,7 +358,7 @@ export default function App() {
                   <section className="card" key={row.id}>
                     <div className="card-head">
                       <h2 className="section-title">
-                        <span className="mono">{row.tool}</span> on <span className="mono">{row.issueKey}</span>
+                        <span className="mono">{row.tool}</span> on <span className="mono">{row.issueKey ?? row.project}</span>
                       </h2>
                       <span className={`status status-${row.status}`}>{row.status}</span>
                     </div>
@@ -470,6 +489,16 @@ export default function App() {
                     <button type="button" className="button button-subtle" disabled={locked} onClick={clearAudit}>
                       Clear
                     </button>
+                    <button type="button" className="button button-subtle" disabled={locked}
+                      onClick={() => void run({ type: "filterAudit", filter: appliedAuditFilter.current })}>
+                      Refresh audit
+                    </button>
+                    {["json", "csv"].map((format) => (
+                      <button key={format} type="button" className="button button-subtle" disabled={locked}
+                        onClick={() => void run({ type: "exportAudit", format, filter: appliedAuditFilter.current })}>
+                        Export {format.toUpperCase()}
+                      </button>
+                    ))}
                   </div>
                 </section>
                 {hint ? <p className="muted">{hint}</p> : null}
@@ -486,6 +515,7 @@ export default function App() {
                           <th scope="col">Issue</th>
                           <th scope="col">Injection</th>
                           <th scope="col">Reason</th>
+                          <th scope="col">Change</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -500,6 +530,20 @@ export default function App() {
                             <td className="mono nowrap">{event.issueKey ?? ""}</td>
                             <td>{event.injectionFlagged ? <span className="status status-flagged">flagged</span> : <span className="muted">clear</span>}</td>
                             <td>{event.reasonText ?? event.reason ?? ""}</td>
+                            <td>
+                              {event.before || event.after ? (
+                                <details>
+                                  <summary>View change</summary>
+                                  <pre>{JSON.stringify({ before: event.before, after: event.after }, null, 2)}</pre>
+                                </details>
+                              ) : null}
+                              {event.canRevert ? (
+                                <button type="button" className="button button-subtle" disabled={locked}
+                                  onClick={() => void run({ type: "revert", auditId: event.id })}>
+                                  Revert
+                                </button>
+                              ) : null}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -532,7 +576,7 @@ export default function App() {
 function AgentRow({ agent, toolChoices, writeModes, onRevoke, onSave, locked }) {
   const policyKey =
     agent.policy.kind === "set"
-      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}`
+      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}|${agent.policy.injectionMode}`
       : "missing";
   return (
     <section className="card">
@@ -565,6 +609,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
   const [tools, setTools] = useState(policy ? policy.allowedTools : []);
   const [writeMode, setWriteMode] = useState(policy ? policy.writeMode : "approve");
   const [allowLabels, setAllowLabels] = useState(policy?.allowLabels ?? false);
+  const [injectionMode, setInjectionMode] = useState(policy?.injectionMode ?? "annotate");
   if (!policy) {
     return <p className="muted">This agent has no policy.</p>;
   }
@@ -623,6 +668,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
         <input type="checkbox" checked={allowLabels} onChange={(event) => setAllowLabels(event.target.checked)} />
         Allow updating labels with jira_update_fields
       </label>
+      <InjectionModePicker id={`${agent.id}-injection-mode`} value={injectionMode} onChange={setInjectionMode} />
       <div className="actions">
         <button
           type="button"
@@ -635,7 +681,8 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
               allowedProjects: projectKeys(projects),
               allowedTools: tools,
               writeMode,
-              allowLabels, 
+              allowLabels,
+              injectionMode,
             })
           }
         >
@@ -644,4 +691,29 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
       </div>
     </div>
   );
+}
+
+function InjectionModePicker({ id, value, onChange }) {
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>Injection mode</label>
+      <select id={id} className="textfield" value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="annotate">Annotate</option>
+        <option value="redact">Redact flagged text</option>
+        <option value="block">Withhold flagged fields</option>
+      </select>
+    </div>
+  );
+}
+
+function downloadAudit(format, content) {
+  const type = format === "json" ? "application/json" : "text/csv";
+  const url = globalThis.URL.createObjectURL(new globalThis.Blob([content], { type: `${type};charset=utf-8` }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `jiraguard-audit.${format}`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  globalThis.setTimeout(() => globalThis.URL.revokeObjectURL(url), 1000);
 }

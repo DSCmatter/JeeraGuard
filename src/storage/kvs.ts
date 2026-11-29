@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { consumeWindow, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
   type AgentRecord,
@@ -80,6 +81,27 @@ export function createKvsStore(kv: KeyValue): RecordStore {
       await noteRecent(kv, event);
       await noteUse(kv, event);
       return event;
+    },
+    async getAudit(id) {
+      const event = await readRecord<AuditEvent>(kv, auditKey(id));
+      return event ? withInjectionCodes(event) : null;
+    },
+    async claimRevert(id, actor) {
+      return kv.create(`revert:${id}`, { actor });
+    },
+    async releaseRevert(id) {
+      await kv.delete(`revert:${id}`);
+    },
+    async consumeRateLimit(agentId, kind, limit, seconds) {
+      const key = `rate:${agentId}:${kind}`;
+      return withLock(kv, `lock:${key}`, async () => {
+        const previous = await readRecord<RateWindow>(kv, key);
+        const { next, retrySeconds } = consumeWindow(previous, limit, seconds, Date.now());
+        if (next !== previous) {
+          await kv.set(key, next);
+        }
+        return retrySeconds;
+      });
     },
     async listAudits(query) {
       const rows = await kv.list("audit:");

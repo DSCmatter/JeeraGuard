@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { consumeWindow, type RateKind, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
   type AgentRecord,
@@ -77,6 +78,10 @@ export type RecordStore = {
   getPolicy(id: string): Promise<PolicyRecord | null>;
   listPolicies(): Promise<PolicyRecord[]>;
   appendAudit(input: NewAudit): Promise<AuditEvent>;
+  getAudit(id: string): Promise<AuditEvent | null>;
+  claimRevert(id: string, actor: string): Promise<boolean>;
+  releaseRevert(id: string): Promise<void>;
+  consumeRateLimit(agentId: string, kind: RateKind, limit: number, seconds: number): Promise<number>;
   listAudits(query?: AuditQuery): Promise<AuditEvent[]>;
   recentAudits(): Promise<AuditEvent[]>;
   lastUse(agentId: string): Promise<string | null>;
@@ -99,6 +104,8 @@ export function createMemoryStore(): RecordStore {
   const agents = new Map<string, AgentRecord>();
   const policies = new Map<string, PolicyRecord>();
   const audits: AuditEvent[] = [];
+  const reverts = new Set<string>();
+  const rateWindows = new Map<string, RateWindow>();
   const recent: AuditEvent[] = [];
   const uses = new Map<string, string>();
   const pending: PendingAction[] = [];
@@ -168,6 +175,26 @@ export function createMemoryStore(): RecordStore {
         uses.set(event.agentId, event.ts);
       }
       return copy(event);
+    },
+    async getAudit(id) {
+      return copy(audits.find((event) => event.id === id) ?? null);
+    },
+    async claimRevert(id) {
+      if (reverts.has(id)) {
+        return false;
+      }
+      reverts.add(id);
+      return true;
+    },
+    async releaseRevert(id) {
+      reverts.delete(id);
+    },
+    async consumeRateLimit(agentId, kind, limit, seconds) {
+      const key = `${agentId}:${kind}`;
+      const previous = rateWindows.get(key) ?? null;
+      const { next, retrySeconds } = consumeWindow(previous, limit, seconds, Date.now());
+      rateWindows.set(key, next);
+      return retrySeconds;
     },
     async listAudits(query) {
       return audits.filter((event) => auditMatches(event, query)).map((event) => copy(event));

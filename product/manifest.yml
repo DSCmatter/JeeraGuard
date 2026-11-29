@@ -1,4 +1,11 @@
 modules:
+  jira:issuePanel:
+    - key: jiraguard-issue-activity
+      resource: admin
+      title: JiraGuard activity
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resolver:
+        function: issue-activity-resolver
   jira:globalPage:
     - key: jiraguard-app
       resource: admin
@@ -24,6 +31,8 @@ modules:
       handler: index.mcpHandler
     - key: admin-resolver
       handler: index.adminResolver
+    - key: issue-activity-resolver
+      handler: index.issueActivityResolver
 resources:
   - key: admin
     path: static/admin-ui

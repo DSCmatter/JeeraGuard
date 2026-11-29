@@ -51,6 +51,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -113,6 +114,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -160,6 +162,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -205,6 +208,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -257,6 +261,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -325,6 +330,7 @@ describe("approval queue", () => {
         throw new Error("unexpected");
       },
 
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -391,6 +397,7 @@ describe("approval queue", () => {
       async assign() {
         throw new Error("unexpected");
       },
+      async createIssue() { throw new Error("unexpected create"); },
       async updateFields() {
         throw new Error("unexpected");
       },
@@ -472,6 +479,7 @@ async function heldTransition() {
     async assign() {
       throw new Error("unexpected");
     },
+    async createIssue() { throw new Error("unexpected create"); },
     async updateFields() {
       throw new Error("unexpected");
     },

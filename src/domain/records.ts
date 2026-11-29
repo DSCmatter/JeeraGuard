@@ -5,7 +5,8 @@ export type AgentStatus = "active" | "revoked";
 export const WRITE_MODES = ["deny", "approve", "allow"] as const;
 export type WriteMode = (typeof WRITE_MODES)[number];
 
-export type InjectionMode = "annotate" | "redact" | "block";
+export const INJECTION_MODES = ["annotate", "redact", "block"] as const;
+export type InjectionMode = (typeof INJECTION_MODES)[number];
 
 export const AUDIT_OUTCOMES = [
   "allowed",
@@ -107,7 +108,7 @@ export type PendingAction = {
   agentId: string;
   tool: string;
   args: Record<string, Json>;
-  issueKey: string;
+  issueKey: string | null;
   diff: FieldDiff[];
   status: PendingStatus;
   createdAt: string;
