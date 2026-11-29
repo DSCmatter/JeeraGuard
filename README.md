@@ -1,5 +1,3 @@
-# JiraGuard
-
 ![JiraGuard logo](docs/jiraguard-logo.png)
 
 JiraGuard is a Forge app that lets a Jira admin connect an AI agent to Jira without handing it one broad credential. Each agent gets its own token and a policy. Risky writes wait for a person. Issue text is marked as untrusted and scanned for instruction-like content. Every call is written to an audit log.
