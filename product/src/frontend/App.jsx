@@ -48,6 +48,7 @@ export default function App() {
   const [projects, setProjects] = useState("");
   const [tools, setTools] = useState(["guard_whoami"]);
   const [writeMode, setWriteMode] = useState("approve");
+  const [allowLabels, setAllowLabels] = useState(false);
   const [auditAgent, setAuditAgent] = useState("");
   const [auditOutcome, setAuditOutcome] = useState("");
   const [auditFrom, setAuditFrom] = useState("");
@@ -116,6 +117,7 @@ export default function App() {
       allowedProjects: projectKeys(projects),
       allowedTools: tools,
       writeMode,
+      allowLabels,
     });
   }
 
@@ -306,6 +308,10 @@ export default function App() {
                       ))}
                     </div>
                   </fieldset>
+                  <label className="check">
+                    <input type="checkbox" checked={allowLabels} onChange={(event) => setAllowLabels(event.target.checked)} />
+                    Allow updating labels with jira_update_fields
+                  </label>
                   <div className="actions">
                     <button type="button" className="button button-primary" disabled={locked} onClick={createAgent}>
                       Create agent
@@ -526,7 +532,7 @@ export default function App() {
 function AgentRow({ agent, toolChoices, writeModes, onRevoke, onSave, locked }) {
   const policyKey =
     agent.policy.kind === "set"
-      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}`
+      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}`
       : "missing";
   return (
     <section className="card">
@@ -558,6 +564,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
   const [projects, setProjects] = useState(policy ? policy.allowedProjects.join(", ") : "");
   const [tools, setTools] = useState(policy ? policy.allowedTools : []);
   const [writeMode, setWriteMode] = useState(policy ? policy.writeMode : "approve");
+  const [allowLabels, setAllowLabels] = useState(policy?.allowLabels ?? false);
   if (!policy) {
     return <p className="muted">This agent has no policy.</p>;
   }
@@ -612,6 +619,10 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
           ))}
         </select>
       </div>
+      <label className="check">
+        <input type="checkbox" checked={allowLabels} onChange={(event) => setAllowLabels(event.target.checked)} />
+        Allow updating labels with jira_update_fields
+      </label>
       <div className="actions">
         <button
           type="button"
@@ -624,6 +635,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
               allowedProjects: projectKeys(projects),
               allowedTools: tools,
               writeMode,
+              allowLabels, 
             })
           }
         >
