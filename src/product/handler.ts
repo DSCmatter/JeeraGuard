@@ -2,6 +2,7 @@ import { asApp, asUser, route, webTrigger } from "@forge/api";
 import { makeResolver, type Request } from "@forge/resolver";
 import { Filter, FilterConditions, ForgeKvsAPIError, kvs, WhereConditions } from "@forge/kvs";
 import { handleAdmin, parseAccountId } from "../admin/desk.ts";
+import { issueActivity } from "../admin/issue-activity.ts";
 import { handleMcp, type WebtriggerRequest, type WebtriggerResponse } from "../gate/handle.ts";
 import { createCloudJira, type JiraHttp } from "../jira/cloud.ts";
 import { ensureProofAgent } from "./proof.ts";
@@ -17,6 +18,11 @@ const store = createKvsStore({
   },
   async set(key, value) {
     await kvs.set(key, value);
+  },
+  async setAtomically(entries) {
+    const transaction = kvs.transact();
+    for (const { key, value } of entries) transaction.set(key, value);
+    await transaction.execute();
   },
   async create(key, value) {
     try {
@@ -89,6 +95,10 @@ const store = createKvsStore({
     } while (cursor);
     return rows;
   },
+  async firstPage(prefix, limit) {
+    const page = await kvs.query().where("key", WhereConditions.beginsWith(prefix)).limit(limit).getMany();
+    return { rows: page.results, hasMore: Boolean(page.nextCursor) };
+  },
 });
 
 export async function mcpHandler(request: WebtriggerRequest): Promise<WebtriggerResponse> {
@@ -123,6 +133,20 @@ export const adminResolver = makeResolver({
     );
   },
 });
+
+export const issueActivityResolver = makeResolver({
+  async loadIssueActivity(request: Request) {
+    const extension = request.context.extension as { issue?: { key?: unknown } } | undefined;
+    return issueActivity(store, extension?.issue?.key, async (key) => {
+      const response = await asUser().requestJira(route`/rest/api/3/issue/${key}?fields=project`);
+      return response.ok;
+    });
+  },
+});
+
+export async function backfillIssueActivity(): Promise<void> {
+  await store.backfillIssueActivity();
+}
 
 async function callerIsAdmin(): Promise<boolean> {
   try {
@@ -159,6 +183,9 @@ async function requestJira(path: string, init?: { method?: string; body?: unknow
   };
   if (path === "/search/jql") {
     return asApp().requestJira(route`/rest/api/3/search/jql`, options);
+  }
+  if (path === "/issue" && method === "POST") {
+    return asApp().requestJira(route`/rest/api/3/issue`, options);
   }
   const comment = /^\/issue\/([^/]+)\/comment$/.exec(path);
   if (comment) {

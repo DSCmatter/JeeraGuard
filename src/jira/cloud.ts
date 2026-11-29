@@ -5,7 +5,6 @@ import type {
   JiraWork,
   SearchPage,
   TransitionChoice,
-  TransitionTarget,
 } from "../gate/handle.ts";
 
 export type JiraHttp = {
@@ -42,11 +41,17 @@ export function createCloudJira(request: JiraRequest): JiraWork {
       return { id: latestCommentId(payload) };
     },
     async transition(issueKey, target) {
-      const id = "transitionId" in target ? target.transitionId : await transitionIdFor(request, issueKey, target);
-      await send(request, `/issue/${encodeURIComponent(issueKey)}/transitions`, {
+      const path = `/issue/${encodeURIComponent(issueKey)}/transitions`;
+      const choices = transitionsFrom(await send(request, path));
+      const choice = choices.find((item) =>
+        "transitionId" in target ? item.id === target.transitionId : item.to === target.toStatus,
+      );
+      if (!choice) throw new Error("Jira transition was not found");
+      await send(request, path, {
         method: "POST",
-        body: { transition: { id } },
+        body: { transition: { id: choice.id } },
       });
+      return choice.to;
     },
     async assign(issueKey, accountId) {
       await send(request, `/issue/${encodeURIComponent(issueKey)}/assignee`, {
@@ -59,6 +64,25 @@ export function createCloudJira(request: JiraRequest): JiraWork {
         method: "PUT",
         body: { fields },
       });
+    },
+    async createIssue({ project, issueType, summary, description }) {
+      const fields: Record<string, Json> = {
+        project: { key: project },
+        issuetype: issueType,
+        summary,
+      };
+      if (description !== undefined && description !== "") {
+        fields.description = {
+          type: "doc",
+          version: 1,
+          content: description.split(/\r?\n/).map((line) => ({
+            type: "paragraph",
+            content: line ? [{ type: "text", text: line }] : [],
+          })),
+        };
+      }
+      const issue = await send(request, "/issue", { method: "POST", body: { fields } });
+      return { issueKey: stringField(issue, "key") };
     },
   };
 }
@@ -100,18 +124,6 @@ async function searchPages(
     };
   }
   throw new Error("search offset is too large");
-}
-
-async function transitionIdFor(request: JiraRequest, issueKey: string, target: TransitionTarget): Promise<string> {
-  if (!("toStatus" in target)) {
-    return target.transitionId;
-  }
-  const choices = await createCloudJira(request).listTransitions(issueKey);
-  const found = choices.find((choice) => choice.to === target.toStatus);
-  if (!found) {
-    throw new Error("Jira transition was not found");
-  }
-  return found.id;
 }
 
 async function send(request: JiraRequest, path: string, init?: { method?: string; body?: Json }): Promise<unknown> {

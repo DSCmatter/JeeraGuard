@@ -1,4 +1,4 @@
-import { isProjectKey, type FieldDiff, type Json, type PolicyRecord, type WriteMode } from "../domain/records.ts";
+import { isProjectKey, type AgentRecord, type FieldDiff, type Json, type PolicyRecord, type WriteMode } from "../domain/records.ts";
 import { resolveToken } from "../auth/token.ts";
 import type { RecordStore } from "../storage/memory.ts";
 
@@ -9,6 +9,10 @@ const WRITE_TOOLS = new Set([
   "jira_update_fields",
   "jira_create_issue",
 ]);
+
+export function isWriteTool(tool: string): boolean {
+  return WRITE_TOOLS.has(tool);
+}
 
 const PROJECT_DENIAL =
   "Denied: that issue is not available to this agent. Use jira_search_issues to find issues you can access.";
@@ -59,8 +63,19 @@ export function decide(policy: PolicyRecord, request: DecisionRequest): Decision
     return { kind: "deny", reason: "project", agentMessage: PROJECT_DENIAL };
   }
 
-  if (!WRITE_TOOLS.has(request.tool)) {
+  if (!isWriteTool(request.tool)) {
     return { kind: "allow" };
+  }
+  if (policy.writeMode !== "deny" && request.tool === "jira_update_fields") {
+    const allowed = policy.fieldAllowList;
+    const blocked = Object.keys(request.fields ?? {}).find((field) => !allowed.includes(field));
+    if (blocked !== undefined) {
+      return {
+        kind: "deny",
+        reason: "field",
+        agentMessage: `Denied: field '${blocked}' is not editable by this agent. Editable fields: ${allowed.join(", ") || "none"}.`,
+      };
+    }
   }
   return writeDecision(policy.writeMode, request);
 }
@@ -70,6 +85,14 @@ export async function nextCall(
   token: string,
   request: DecisionRequest,
 ): Promise<Decision> {
+  const access = await resolveCallPolicy(store, token);
+  return access.kind === "authorized" ? decide(access.policy, request) : access;
+}
+
+export async function resolveCallPolicy(
+  store: RecordStore,
+  token: string,
+): Promise<{ kind: "authorized"; agent: AgentRecord; policy: PolicyRecord } | Extract<Decision, { kind: "deny" }>> {
   const agent = await resolveToken(store, token);
   if (!agent) {
     return { kind: "deny", reason: "auth", agentMessage: AUTH_DENIAL };
@@ -82,7 +105,7 @@ export async function nextCall(
       agentMessage: "Denied: this agent has no policy. Call guard_whoami for full details.",
     };
   }
-  return decide(policy, request);
+  return { kind: "authorized", agent, policy };
 }
 
 function issueProject(issueKey: string): string | null {

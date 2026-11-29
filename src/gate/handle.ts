@@ -1,17 +1,20 @@
 import { registerAgent, resolveToken } from "../auth/token.ts";
 import {
   injectionCodesFrom,
+  isProjectKey,
   type AgentRecord,
   type AuditOutcome,
   type FieldDiff,
   type InjectionCode,
+  type InjectionMode,
   type Json,
   type PolicyRecord,
   type RateLimit,
   type WriteMode,
 } from "../domain/records.ts";
 import { guardIssueList, type GuardReason, type IssueProse } from "../guard/untrusted.ts";
-import { nextCall, searchProjectJql } from "../policy/decide.ts";
+import { decide, isWriteTool, nextCall, resolveCallPolicy, searchProjectJql } from "../policy/decide.ts";
+import { RATE_LIMIT_REASON, rateLimitMessage } from "../policy/rate-limit.ts";
 import type { DecisionRequest } from "../policy/decide.ts";
 import type { RecordStore } from "../storage/memory.ts";
 
@@ -39,6 +42,9 @@ export type TransitionChoice = { id: string; name: string; to: string };
 
 export type TransitionTarget = { transitionId: string } | { toStatus: string };
 
+export type IssueTypeRef = { name: string } | { id: string };
+export type NewIssue = { project: string; issueType: IssueTypeRef; summary: string; description?: string };
+
 export type CommentDocument = {
   type: "doc";
   version: 1;
@@ -53,9 +59,10 @@ export type JiraWork = {
   getIssue(issueKey: string, fields: string[]): Promise<IssueView>;
   listTransitions(issueKey: string): Promise<TransitionChoice[]>;
   addComment(issueKey: string, body: CommentDocument): Promise<{ id: string }>;
-  transition(issueKey: string, target: TransitionTarget): Promise<void>;
+  transition(issueKey: string, target: TransitionTarget): Promise<string | void>;
   assign(issueKey: string, accountId: string | null): Promise<void>;
   updateFields(issueKey: string, fields: Record<string, Json>): Promise<void>;
+  createIssue(issue: NewIssue): Promise<{ issueKey: string }>;
 };
 
 export type GateDeps = { store: RecordStore; jira: JiraWork };
@@ -104,13 +111,15 @@ export type ToolCall =
   | { tool: "jira_add_comment"; issueKey: string; body: string }
   | { tool: "jira_transition_issue"; issueKey: string; target: TransitionTarget }
   | { tool: "jira_assign_issue"; issueKey: string; accountId: string | null }
-  | { tool: "jira_update_fields"; issueKey: string; fields: Record<string, Json> };
+  | { tool: "jira_update_fields"; issueKey: string; fields: Record<string, Json> }
+  | ({ tool: "jira_create_issue" } & NewIssue);
 
 type ToolName = ToolCall["tool"];
 
 type PolicyTarget = {
   tool: ToolName;
   issueKey: string | null;
+  project?: string;
   body?: string;
   fields?: Record<string, Json>;
   transitionId?: string;
@@ -332,7 +341,40 @@ const TOOLS: Record<ToolName, ToolSpec> = {
       return { ok: true, call: { tool: "jira_update_fields", issueKey: found.issueKey, fields } };
     },
   },
+  jira_create_issue: {
+    description: "Create a Jira issue in an allowed project.",
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    inputSchema: {
+      type: "object",
+      required: ["project", "summary"],
+      oneOf: [{ required: ["issueType"] }, { required: ["issueTypeId"] }],
+      properties: {
+        project: { type: "string", pattern: "^[A-Z][A-Z0-9_]+$" },
+        issueType: { type: "string", minLength: 1, maxLength: 255, description: "Issue type name." },
+        issueTypeId: { type: "string", maxLength: 255, pattern: "^\\d+$", description: "Issue type ID." },
+        summary: { type: "string", minLength: 1, maxLength: 255 },
+        description: { type: "string", maxLength: LIMITS.body },
+      },
+    },
+    parse(args: unknown): ParseResult {
+      const record = isRecord(args) ? args : {};
+      const target = readPolicyTarget("jira_create_issue", args);
+      const { issueType: name, issueTypeId: id, summary, description } = record;
+      const issueType = id === undefined && validIssueText(name) ? { name }
+        : name === undefined && validIssueText(id) && /^\d+$/.test(id) ? { id } : null;
+      if (!target.project || !isProjectKey(target.project) ||
+          !issueType || !validIssueText(summary) ||
+          (description !== undefined && (typeof description !== "string" || description.length > LIMITS.body))) {
+        return { ok: false, target, message: "Send a project key, summary, and either issueType (name) or issueTypeId. Description is optional (up to 10000 characters)." };
+      }
+      return { ok: true, call: { tool: "jira_create_issue", project: target.project, issueType, summary, description } };
+    },
+  },
 };
+
+function validIssueText(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "" && value.length <= 255;
+}
 
 export async function seedProofAgent(
   store: RecordStore,
@@ -440,6 +482,8 @@ function readPolicyTarget(tool: ToolName, args: unknown): PolicyTarget {
     case "guard_whoami":
     case "jira_search_issues":
       return { tool, issueKey: null };
+    case "jira_create_issue":
+      return { tool, issueKey: null, project: typeof record.project === "string" ? record.project : undefined };
     case "jira_get_issue":
     case "jira_list_transitions":
       return { tool, issueKey: typeof record.issueKey === "string" ? record.issueKey : null };
@@ -477,23 +521,13 @@ function readPolicyTarget(tool: ToolName, args: unknown): PolicyTarget {
   }
 }
 
-function toDecision(target: PolicyTarget): DecisionRequest {
-  return {
-    tool: target.tool,
-    issueKey: target.issueKey,
-    body: target.body,
-    fields: target.fields,
-    transitionId: target.transitionId,
-    toStatus: target.toStatus,
-    accountId: target.accountId,
-  };
-}
-
-function targetOf(call: ToolCall): PolicyTarget {
+export function targetOf(call: ToolCall): PolicyTarget {
   switch (call.tool) {
     case "guard_whoami":
     case "jira_search_issues":
       return { tool: call.tool, issueKey: null };
+    case "jira_create_issue":
+      return { tool: call.tool, issueKey: null, project: call.project, fields: newIssueFields(call) };
     case "jira_get_issue":
     case "jira_list_transitions":
       return { tool: call.tool, issueKey: call.issueKey };
@@ -550,15 +584,18 @@ export async function executeAllowed(
       const created = await jira.addComment(call.issueKey, commentDocument(text));
       return envelope("ok", { id: created.id });
     }
-    case "jira_transition_issue":
-      await jira.transition(call.issueKey, call.target);
-      return envelope("ok", { issueKey: call.issueKey });
+    case "jira_transition_issue": {
+      const status = await jira.transition(call.issueKey, call.target);
+      return envelope("ok", { issueKey: call.issueKey, ...(status ? { status } : {}) });
+    }
     case "jira_assign_issue":
       await jira.assign(call.issueKey, call.accountId);
       return envelope("ok", { issueKey: call.issueKey, accountId: call.accountId });
     case "jira_update_fields":
       await jira.updateFields(call.issueKey, call.fields);
       return envelope("ok", { issueKey: call.issueKey });
+    case "jira_create_issue":
+      return envelope("ok", await jira.createIssue(call));
     default: {
       const unreachable: never = call;
       return unreachable;
@@ -572,6 +609,7 @@ async function keepAudit(
     agentId: string;
     tool: string;
     issueKey: string | null;
+    project?: string | null;
     outcome: AuditOutcome;
     reason: string | null;
     injectionFlagged: boolean;
@@ -586,7 +624,7 @@ async function keepAudit(
       agentId: draft.agentId,
       tool: draft.tool,
       issueKey: draft.issueKey,
-      project: draft.issueKey ? projectKey(draft.issueKey) : null,
+      project: draft.project ?? (draft.issueKey ? projectKey(draft.issueKey) : null),
       outcome: draft.outcome,
       reason: draft.reason,
       before: draft.before ?? null,
@@ -626,6 +664,7 @@ function row(
     agentId: agent,
     tool: request.tool,
     issueKey: request.issueKey ?? null,
+    project: request.project,
     outcome,
     reason,
     before,
@@ -652,6 +691,8 @@ function pendingArgs(call: ToolCall): Record<string, Json> {
       return { accountId: call.accountId };
     case "jira_update_fields":
       return { fields: call.fields };
+    case "jira_create_issue":
+      return { project: call.project, ...newIssueFields(call) };
     default:
       return {};
   }
@@ -672,15 +713,6 @@ function diffWithBefore(call: ToolCall, diff: FieldDiff[], before: Record<string
   });
 }
 
-function isWrite(tool: string): boolean {
-  return (
-    tool === "jira_add_comment" ||
-    tool === "jira_transition_issue" ||
-    tool === "jira_assign_issue" ||
-    tool === "jira_update_fields"
-  );
-}
-
 function writeAfter(call: ToolCall, agentName: string): Record<string, Json> {
   switch (call.tool) {
     case "jira_add_comment":
@@ -691,9 +723,29 @@ function writeAfter(call: ToolCall, agentName: string): Record<string, Json> {
       return { accountId: call.accountId };
     case "jira_update_fields":
       return call.fields;
+    case "jira_create_issue":
+      return newIssueFields(call);
     default:
       return {};
   }
+}
+
+function newIssueFields(issue: NewIssue): Record<string, Json> {
+  return {
+    issueType: issue.issueType,
+    summary: issue.summary,
+    ...(issue.description === undefined ? {} : { description: issue.description }),
+  };
+}
+
+export function executedIssueKey(result: Envelope): string | null {
+  return isRecord(result.data) && typeof result.data.issueKey === "string" ? result.data.issueKey : null;
+}
+
+export function completedWriteAfter(result: Envelope, proposed: Record<string, Json>): Record<string, Json> {
+  return isRecord(result.data) && typeof result.data.status === "string"
+    ? { ...proposed, status: result.data.status }
+    : proposed;
 }
 
 export async function readBefore(jira: JiraWork, call: ToolCall): Promise<Record<string, Json> | null> {
@@ -738,41 +790,50 @@ async function handleCall(
   const name = typeof params.name === "string" ? params.name : "";
   const args = params.arguments === undefined ? {} : params.arguments;
   const parsed = isToolName(name) ? TOOLS[name].parse(args) : null;
-  const request = parsed ? toDecision(parsed.ok ? targetOf(parsed.call) : parsed.target) : looseRequest(name, args);
-  const decision = await nextCall(deps.store, token, request);
-
-  if (decision.kind === "deny" && decision.reason === "auth") {
+  const request = parsed ? (parsed.ok ? targetOf(parsed.call) : parsed.target) : looseRequest(name, args);
+  const access = await resolveCallPolicy(deps.store, token);
+  if (access.kind === "deny" && access.reason === "auth") {
     await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
-    return rpcError(401, id, -32001, decision.agentMessage);
+    return rpcError(401, id, -32001, access.agentMessage);
   }
+  if (access.kind === "deny") {
+    await keepAudit(deps.store, row(request, await knownAgent(deps.store, token), "denied", access.reason, id, false));
+    return toolResult(id, envelope("denied", {}, access.agentMessage), true);
+  }
+  const { agent, policy } = access;
+  const decision = decide(policy, request);
   if (decision.kind === "deny") {
-    await keepAudit(deps.store, row(request, await knownAgent(deps.store, token), "denied", decision.reason, id, false));
+    await keepAudit(deps.store, row(request, agent.id, "denied", decision.reason, id, false));
     return toolResult(id, envelope("denied", {}, decision.agentMessage), true);
   }
   if (!parsed) {
-    await keepAudit(deps.store, row(request, await knownAgent(deps.store, token), "denied", "tool", id, false));
+    await keepAudit(deps.store, row(request, agent.id, "denied", "tool", id, false));
     return rpcError(200, id, -32602, "Unknown tool");
   }
   if (!parsed.ok) {
-    await keepAudit(deps.store, row(request, await knownAgent(deps.store, token), "denied", "schema", id, false));
+    await keepAudit(deps.store, row(request, agent.id, "denied", "schema", id, false));
     return toolResult(id, envelope("error", {}, parsed.message), true);
   }
-  if (parsed.call.tool === "jira_update_fields") {
-    const editor = await resolveToken(deps.store, token);
-    const editorPolicy = editor ? await deps.store.getPolicy(editor.policy_id) : null;
-    if (!editor || !editorPolicy) {
-      return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-    }
-    const blocked = blockedField(parsed.call.fields, editorPolicy.fieldAllowList);
-    if (blocked) {
-      await keepAudit(deps.store, row(request, editor.id, "denied", "field", id, false));
-      return toolResult(id, envelope("denied", {}, fieldDenial(blocked, editorPolicy.fieldAllowList)), true);
-    }
+  const write = isWriteTool(parsed.call.tool);
+  const kind = write ? "writes" : "reads";
+  const { windowSeconds } = policy.rateLimit;
+  const limit = policy.rateLimit[kind];
+  let retryAfterSeconds: number;
+  try {
+    retryAfterSeconds = await deps.store.consumeRateLimit(agent.id, kind, limit, windowSeconds);
+  } catch {
+    await keepAudit(deps.store, row(request, agent.id, "denied", "rate_storage", id, false));
+    return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
+  }
+  if (retryAfterSeconds) {
+    await keepAudit(deps.store, row(request, agent.id, "denied", RATE_LIMIT_REASON, id, false));
+    return toolResult(id, envelope("denied", { retryAfterSeconds },
+      rateLimitMessage(kind, limit, windowSeconds, retryAfterSeconds)), true);
   }
   if (decision.kind === "needs_approval") {
-    const holder = await knownAgent(deps.store, token);
+    const holder = agent.id;
     const call = parsed.call;
-    const issueKey = "issueKey" in call ? call.issueKey : "";
+    const issueKey = "issueKey" in call ? call.issueKey : null;
     let before: Record<string, Json> | null;
     try {
       before = await readBefore(deps.jira, call);
@@ -781,7 +842,7 @@ async function handleCall(
       return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
     }
     const diff = diffWithBefore(call, decision.diff, before);
-    const projected = projectPending(call, issueKey, diff, before);
+    const projected = projectPending(call, issueKey, diff, before, policy.injectionMode);
     const saved = await keepAudit(
       deps.store,
       row(
@@ -818,21 +879,7 @@ async function handleCall(
     );
   }
 
-  const agent = await resolveToken(deps.store, token);
-  const policy = agent ? await deps.store.getPolicy(agent.policy_id) : null;
-  if (!agent || !policy) {
-    const again = await nextCall(deps.store, token, request);
-    if (again.kind === "deny" && again.reason === "auth") {
-      await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
-      return rpcError(401, id, -32001, again.agentMessage);
-    }
-    if (again.kind === "deny") {
-      await keepAudit(deps.store, row(request, "unknown", "denied", again.reason, id, false));
-      return toolResult(id, envelope("denied", {}, again.agentMessage), true);
-    }
-    return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-  }
-  if (isWrite(parsed.call.tool)) {
+  if (write) {
     let before: Record<string, Json> | null = null;
     try {
       before = await readBefore(deps.jira, parsed.call);
@@ -840,14 +887,44 @@ async function handleCall(
       await keepAudit(deps.store, row(request, agent.id, "denied", "jira", id, false, writeAfter(parsed.call, agent.name)));
       return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
     }
-    try {
-      const result = await executeAllowed(parsed.call, agent, policy, deps.jira);
-      await keepAudit(deps.store, row(request, agent.id, "allowed", null, id, false, writeAfter(parsed.call, agent.name), before));
-      return toolResult(id, result, false);
-    } catch {
-      await keepAudit(deps.store, row(request, agent.id, "uncertain", "uncertain", id, false, writeAfter(parsed.call, agent.name), before));
-      return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-    }
+    return deps.store.withAgentLock(agent.id, async () => {
+      const current = await resolveCallPolicy(deps.store, token);
+      if (current.kind === "deny") {
+        if (current.reason === "auth") {
+          await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
+          return rpcError(401, id, -32001, current.agentMessage);
+        }
+        await keepAudit(deps.store, row(request, agent.id, "denied", current.reason, id, false));
+        return toolResult(id, envelope("denied", {}, current.agentMessage), true);
+      }
+      if (current.agent.id !== agent.id) {
+        await keepAudit(deps.store, row(request, agent.id, "denied", "policy_changed", id, false));
+        return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+      }
+      const decision = decide(current.policy, request);
+      if (decision.kind !== "allow") {
+        const reason = decision.kind === "deny" ? decision.reason : "policy_changed";
+        const message = decision.kind === "deny"
+          ? decision.agentMessage
+          : "This write now requires approval. Retry to submit it for approval.";
+        await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+        return toolResult(id, envelope("denied", {}, message), true);
+      }
+      const proposed = writeAfter(parsed.call, current.agent.name);
+      try {
+        const result = await executeAllowed(parsed.call, current.agent, current.policy, deps.jira);
+        const target = { ...request, issueKey: request.issueKey ?? executedIssueKey(result) };
+        const after = completedWriteAfter(result, proposed);
+        const saved = await keepAudit(deps.store, row(target, agent.id, "allowed", null, id, false, after, before));
+        if (!saved) {
+          return toolResult(id, envelope("error", result.data, "Jira may have changed. The audit could not be confirmed."), true);
+        }
+        return toolResult(id, result, false);
+      } catch {
+        await keepAudit(deps.store, row(request, agent.id, "uncertain", "uncertain", id, false, proposed, before));
+        return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
+      }
+    });
   }
   let fetched: Envelope;
   try {
@@ -856,7 +933,7 @@ async function handleCall(
     await keepAudit(deps.store, row(request, agent.id, "denied", "jira", id, false));
     return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
   }
-  const shown = withGuard(parsed.call, fetched);
+  const shown = withGuard(parsed.call, fetched, policy.injectionMode);
   const saved = await keepAudit(
     deps.store,
     row(
@@ -996,20 +1073,6 @@ function pageJson(page: SearchPage): Json {
   };
 }
 
-function blockedField(fields: Record<string, Json>, allowed: readonly string[]): string | null {
-  for (const name of Object.keys(fields)) {
-    if (!allowed.includes(name)) {
-      return name;
-    }
-  }
-  return null;
-}
-
-function fieldDenial(field: string, allowed: readonly string[]): string {
-  const listed = allowed.length === 0 ? "none" : allowed.join(", ");
-  return `Denied: field '${field}' is not editable by this agent. Editable fields: ${listed}.`;
-}
-
 function projectKey(issueKey: string): string | null {
   const match = /^([A-Z][A-Z0-9_]+)-\d+$/.exec(issueKey);
   return match ? match[1] : null;
@@ -1141,13 +1204,13 @@ function envelope(
   return { status, data, guard };
 }
 
-function withGuard(call: ToolCall, result: Envelope): Envelope {
+function withGuard(call: ToolCall, result: Envelope, mode: InjectionMode): Envelope {
   switch (call.tool) {
     case "jira_get_issue": {
       if (!isIssueProse(result.data)) {
         return result;
       }
-      const guarded = guardIssueList([result.data]);
+      const guarded = guardIssueList([result.data], mode);
       const issue = guarded.issues[0];
       if (!issue) {
         return result;
@@ -1158,7 +1221,7 @@ function withGuard(call: ToolCall, result: Envelope): Envelope {
       if (!isSearchPage(result.data)) {
         return result;
       }
-      const guarded = guardIssueList(result.data.issues);
+      const guarded = guardIssueList(result.data.issues, mode);
       return envelope(
         "ok",
         { issues: guarded.issues, total: result.data.total, nextStartAt: result.data.nextStartAt },
@@ -1172,6 +1235,7 @@ function withGuard(call: ToolCall, result: Envelope): Envelope {
     case "jira_transition_issue":
     case "jira_assign_issue":
     case "jira_update_fields":
+    case "jira_create_issue":
       return result;
     default: {
       const unreachable: never = call;
@@ -1182,16 +1246,17 @@ function withGuard(call: ToolCall, result: Envelope): Envelope {
 
 function projectPending(
   call: ToolCall,
-  issueKey: string,
+  issueKey: string | null,
   diff: FieldDiff[],
   before: Record<string, Json> | null,
+  mode: InjectionMode,
 ): { diff: FieldDiff[]; reasons: readonly GuardReason[] } {
   switch (call.tool) {
     case "jira_update_fields": {
-      if (!before) {
+      if (!before || !issueKey) {
         return { diff, reasons: [] };
       }
-      const guarded = guardIssueList([{ key: issueKey, fields: before }]);
+      const guarded = guardIssueList([{ key: issueKey, fields: before }], mode);
       const fields = guarded.issues[0]?.fields;
       if (!fields) {
         return { diff, reasons: [] };
@@ -1210,6 +1275,7 @@ function projectPending(
     case "jira_add_comment":
     case "jira_transition_issue":
     case "jira_assign_issue":
+    case "jira_create_issue":
       return { diff, reasons: [] };
     default: {
       const unreachable: never = call;

@@ -254,18 +254,21 @@ The two `package.json` files have separate dependency sets. Install in both dire
 | Search returns no issues | The allowed project has no issues, or the project key is wrong. Check `guard_whoami`, then create an issue in that project. |
 | `missing, invalid or revoked agent token` | The token is wrong, revoked, or reused after the agent was recreated. Create a new agent and copy the new token. |
 | Comment did not appear on the issue | Write mode is `approve`. Open Approvals and approve the held action. |
-| Injection flagged but text still visible | That is expected. This version annotates and records untrusted text. It does not redact it. |
+| Injection flagged but text still visible | Check the agent's policy. Annotate wraps and flags the original text. Phase 10 also adds per-agent redaction and field withholding. |
 
 Treat agent tokens as secrets. Do not commit them. Rotate a token after testing by revoking the agent and creating a new one.
 
-## Not in this version
+## Phase 10
 
-- One-click revert of a logged change.
-- Enforced rate limits.
-- `jira_create_issue`.
-- Injection modes other than annotate. Flagged text is wrapped and recorded. It is not redacted or blocked.
+Open Audit and choose **View change** to inspect a write. Select **Open in Jira** to check the current issue before deciding whether to restore a previous value manually. For filtered JSON or CSV, apply the filters before selecting an export.
+
+The agent policy adds **Injection mode**. Annotate is the default. Redact replaces flagged spans. Block withholds flagged fields. Set each agent's reads, writes, and window length under **Rate limits**. The admin page shows recent throttling after a refresh. Open **JiraGuard activity** on an issue to see its recent agent events.
+
+Grant `jira_create_issue` only to agents that need it. Send the project key, summary, and either `issueType` for a name or `issueTypeId` for an ID. Description is optional. The agent's project scope and write mode apply.
 
 Injection detection is a set of matchers, not a guarantee. Jira records the write as the app, so use the JiraGuard audit log to see which agent acted.
+
+See the [Phase 10 requirements check](docs/REQUIREMENTS_CHECK.md#phase-10-acceptance) for development deployment and acceptance status.
 
 ## Docs
 

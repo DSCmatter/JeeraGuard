@@ -1,9 +1,13 @@
 import { randomBytes } from "node:crypto";
+import { consumeWindow, type RateKind, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
+  isActivityIssueKey,
+  issueActivityEvent,
   type AgentRecord,
   type AuditEvent,
   type AuditOutcome,
+  type IssueActivityEvent,
   type NewAudit,
   type NewPending,
   type NewPolicy,
@@ -71,19 +75,23 @@ export type RecordStore = {
     patch: { status?: AgentRecord["status"]; policy_id?: string },
   ): Promise<AgentRecord | null>;
   getAgent(id: string): Promise<AgentRecord | null>;
+  withAgentLock<T>(id: string, run: () => Promise<T>): Promise<T>;
   listAgents(): Promise<AgentRecord[]>;
   getAgentByHash(tokenHash: string): Promise<AgentRecord | null>;
   createPolicy(input: NewPolicy): Promise<PolicyRecord>;
   getPolicy(id: string): Promise<PolicyRecord | null>;
   listPolicies(): Promise<PolicyRecord[]>;
   appendAudit(input: NewAudit): Promise<AuditEvent>;
+  consumeRateLimit(agentId: string, kind: RateKind, limit: number, seconds: number): Promise<number>;
   listAudits(query?: AuditQuery): Promise<AuditEvent[]>;
   recentAudits(): Promise<AuditEvent[]>;
+  recentIssueActivity(issueKey: string): Promise<IssueActivityEvent[]>;
   lastUse(agentId: string): Promise<string | null>;
   createPending(input: NewPending): Promise<PendingAction>;
   getPending(id: string): Promise<PendingAction | null>;
   listPending(query?: PendingQuery): Promise<PendingAction[]>;
-  finishPending(id: string, status: "approved" | "rejected" | "expired" | "uncertain", decidedBy: string): Promise<PendingAction | null>;
+  finishPending(id: string, status: "rejected" | "expired" | "uncertain", decidedBy: string): Promise<PendingAction | null>;
+  completeApproval(id: string, decidedBy: string, audit: NewAudit): Promise<boolean>;
   claimPending(id: string): Promise<PendingAction | null>;
 };
 
@@ -97,24 +105,42 @@ function copy<T>(value: T): T {
 
 export function createMemoryStore(): RecordStore {
   const agents = new Map<string, AgentRecord>();
+  const agentLocks = new Map<string, Promise<void>>();
   const policies = new Map<string, PolicyRecord>();
   const audits: AuditEvent[] = [];
+  const rateWindows = new Map<string, RateWindow>();
   const recent: AuditEvent[] = [];
+  const activityByIssue = new Map<string, IssueActivityEvent[]>();
   const uses = new Map<string, string>();
   const pending: PendingAction[] = [];
 
-  return {
+  async function withAgentLock<T>(agentId: string, run: () => Promise<T>): Promise<T> {
+    const previous = agentLocks.get(agentId);
+    const turn = Promise.resolve(previous).then(run);
+    const finished = turn.then(() => {}, () => {});
+    agentLocks.set(agentId, finished);
+    try {
+      return await turn;
+    } finally {
+      if (agentLocks.get(agentId) === finished) agentLocks.delete(agentId);
+    }
+  }
+
+  const store: RecordStore = {
+    withAgentLock,
     async putAgent(agent) {
       agents.set(agent.id, copy(agent));
     },
     async patchAgent(id, patch) {
-      const found = agents.get(id);
-      if (!found) {
-        return null;
-      }
-      const next = { ...found, ...patch };
-      agents.set(id, next);
-      return copy(next);
+      return withAgentLock(id, async () => {
+        const found = agents.get(id);
+        if (!found) {
+          return null;
+        }
+        const next = { ...found, ...patch };
+        agents.set(id, next);
+        return copy(next);
+      });
     },
     async getAgent(agentId) {
       const found = agents.get(agentId);
@@ -160,6 +186,10 @@ export function createMemoryStore(): RecordStore {
         requestId: input.requestId,
       };
       audits.push(copy(event));
+      if (isActivityIssueKey(event.issueKey) && event.agentId !== "unknown") {
+        const activity = activityByIssue.get(event.issueKey) ?? [];
+        activityByIssue.set(event.issueKey, keepRecent(activity, issueActivityEvent(event)));
+      }
       const kept = keepRecent(recent, event);
       recent.length = 0;
       recent.push(...kept.map((item) => copy(item)));
@@ -169,11 +199,21 @@ export function createMemoryStore(): RecordStore {
       }
       return copy(event);
     },
+    async consumeRateLimit(agentId, kind, limit, seconds) {
+      const key = `${agentId}:${kind}`;
+      const previous = rateWindows.get(key) ?? null;
+      const { next, retrySeconds } = consumeWindow(previous, limit, seconds, Date.now());
+      rateWindows.set(key, next);
+      return retrySeconds;
+    },
     async listAudits(query) {
       return audits.filter((event) => auditMatches(event, query)).map((event) => copy(event));
     },
     async recentAudits() {
       return recent.map((event) => copy(event));
+    },
+    async recentIssueActivity(issueKey) {
+      return copy(activityByIssue.get(issueKey) ?? []);
     },
     async lastUse(agentId) {
       return uses.get(agentId) ?? null;
@@ -209,7 +249,7 @@ export function createMemoryStore(): RecordStore {
         return null;
       }
       const claimed =
-        found.status === "claimed" && (status === "approved" || status === "rejected" || status === "uncertain");
+        found.status === "claimed" && (status === "rejected" || status === "uncertain");
       const expire = found.status === "pending" && status === "expired";
       if (!claimed && !expire) {
         return null;
@@ -218,6 +258,16 @@ export function createMemoryStore(): RecordStore {
       found.decidedBy = decidedBy;
       found.decidedAt = new Date().toISOString();
       return copy(found);
+    },
+    async completeApproval(actionId, decidedBy, audit) {
+      const action = pending.find((item) => item.id === actionId);
+      if (action?.status === "approved") return true;
+      if (action?.status !== "claimed") return false;
+      await store.appendAudit(audit);
+      action.status = "approved";
+      action.decidedBy = decidedBy;
+      action.decidedAt = new Date().toISOString();
+      return true;
     },
     async claimPending(actionId) {
       const found = pending.find((action) => action.id === actionId);
@@ -228,4 +278,5 @@ export function createMemoryStore(): RecordStore {
       return copy(found);
     },
   };
+  return store;
 }

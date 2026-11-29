@@ -5,7 +5,8 @@ export type AgentStatus = "active" | "revoked";
 export const WRITE_MODES = ["deny", "approve", "allow"] as const;
 export type WriteMode = (typeof WRITE_MODES)[number];
 
-export type InjectionMode = "annotate" | "redact" | "block";
+export const INJECTION_MODES = ["annotate", "redact", "block"] as const;
+export type InjectionMode = (typeof INJECTION_MODES)[number];
 
 export const AUDIT_OUTCOMES = [
   "allowed",
@@ -96,6 +97,17 @@ export type AuditEvent = {
   requestId: string;
 };
 
+export type IssueActivityEvent = Pick<AuditEvent, "id" | "ts" | "agentId" | "tool" | "outcome" | "injectionFlagged">;
+
+export function issueActivityEvent(event: AuditEvent): IssueActivityEvent {
+  const { id, ts, agentId, tool, outcome, injectionFlagged } = event;
+  return { id, ts, agentId, tool: tool.slice(0, 128), outcome, injectionFlagged };
+}
+
+export function isActivityIssueKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 255 && /^[A-Z][A-Z0-9_]+-\d+$/.test(value);
+}
+
 export type FieldDiff = {
   field: string;
   before: Json;
@@ -107,7 +119,7 @@ export type PendingAction = {
   agentId: string;
   tool: string;
   args: Record<string, Json>;
-  issueKey: string;
+  issueKey: string | null;
   diff: FieldDiff[];
   status: PendingStatus;
   createdAt: string;

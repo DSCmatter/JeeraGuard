@@ -1,8 +1,12 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { consumeWindow, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
+  isActivityIssueKey,
+  issueActivityEvent,
   type AgentRecord,
   type AuditEvent,
+  type IssueActivityEvent,
   type NewAudit,
   type NewPending,
   type PendingAction,
@@ -18,28 +22,40 @@ import {
 export type KeyValue = {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
+  setAtomically(entries: Array<{ key: string; value: unknown }>): Promise<void>;
   create(key: string, value: unknown): Promise<boolean>;
   delete(key: string): Promise<void>;
   acquireLock(key: string, owner: string, ttlMs: number): Promise<boolean>;
   releaseLock(key: string, owner: string): Promise<void>;
   list(prefix: string): Promise<Array<{ key: string; value: unknown }>>;
+  firstPage(prefix: string, limit: number): Promise<{ rows: Array<{ key: string; value: unknown }>; hasMore: boolean }>;
 };
 
 const AGENTS = "index:agents";
 const POLICIES = "index:policies";
 const RECENT = "index:audit-recent";
+const ISSUE_ACTIVITY_BACKFILLED = "migration:issue-activity:v1";
+const AUDIT_ID_PREFIX = "audit:evt_";
+const AUDIT_ID_DIGITS = "0123456789abcdef";
+const BACKFILL_BATCH_SIZE = 20;
+const BACKFILL_BATCHES_PER_RUN = 8;
 // The lease outlasts Forge's 55-second web trigger runtime.
 const LOCK_TTL_MS = 60_000;
 const LOCK_WAIT_MS = 12_000;
 const LOCK_PAUSE_MS = 50;
 
-export function createKvsStore(kv: KeyValue): RecordStore {
+export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActivity(): Promise<void> } {
+  function withAgentLock<T>(id: string, run: () => Promise<T>): Promise<T> {
+    return withLock(kv, `lock:agent:${id}`, run);
+  }
+
   return {
+    withAgentLock,
     async putAgent(agent) {
       await writeAgent(kv, agent);
     },
     async patchAgent(id, patch) {
-      return withLock(kv, `lock:agent:${id}`, async () => {
+      return withAgentLock(id, async () => {
         const found = await readRecord<AgentRecord>(kv, agentKey(id));
         if (!found) {
           return null;
@@ -77,9 +93,20 @@ export function createKvsStore(kv: KeyValue): RecordStore {
     async appendAudit(input) {
       const event = auditFrom(input);
       await kv.set(auditKey(event.id), event);
+      await noteIssueActivity(kv, event);
       await noteRecent(kv, event);
-      await noteUse(kv, event);
       return event;
+    },
+    async consumeRateLimit(agentId, kind, limit, seconds) {
+      const key = `rate:${agentId}:${kind}`;
+      return withLock(kv, `lock:${key}`, async () => {
+        const previous = await readRecord<RateWindow>(kv, key);
+        const { next, retrySeconds } = consumeWindow(previous, limit, seconds, Date.now());
+        if (next !== previous) {
+          await kv.set(key, next);
+        }
+        return retrySeconds;
+      });
     },
     async listAudits(query) {
       const rows = await kv.list("audit:");
@@ -102,6 +129,31 @@ export function createKvsStore(kv: KeyValue): RecordStore {
         }
       }
       return records;
+    },
+    async recentIssueActivity(issueKey) {
+      return readIssueActivity(kv, issueActivityKey(issueKey));
+    },
+    async backfillIssueActivity() {
+      if (await kv.get(ISSUE_ACTIVITY_BACKFILLED) === true) return;
+      await withLock(kv, `lock:${ISSUE_ACTIVITY_BACKFILLED}`, async () => {
+        const saved = await kv.get(ISSUE_ACTIVITY_BACKFILLED);
+        if (saved === true) return;
+        const prefixes = Array.isArray(saved) ? [...saved.filter(isAuditPrefix)] : [AUDIT_ID_PREFIX];
+        for (let batch = 0; batch < BACKFILL_BATCHES_PER_RUN; batch += 1) {
+          const prefix = prefixes.pop();
+          if (!prefix) break;
+          const { rows, hasMore } = await kv.firstPage(prefix, BACKFILL_BATCH_SIZE);
+          if (hasMore) {
+            if (prefix.length === AUDIT_ID_PREFIX.length + 16) {
+              await backfillIssueRows(kv, [{ value: await kv.get(prefix) }]);
+            }
+            for (const digit of AUDIT_ID_DIGITS) prefixes.push(prefix + digit);
+          } else {
+            await backfillIssueRows(kv, rows);
+          }
+          await kv.set(ISSUE_ACTIVITY_BACKFILLED, prefixes.length ? prefixes : true);
+        }
+      }, 360_000);
     },
     async lastUse(agentId) {
       const value = await kv.get(useKey(agentId));
@@ -138,7 +190,7 @@ export function createKvsStore(kv: KeyValue): RecordStore {
         return null;
       }
       const claimed =
-        found.status === "claimed" && (status === "approved" || status === "rejected" || status === "uncertain");
+        found.status === "claimed" && (status === "rejected" || status === "uncertain");
       const expire = found.status === "pending" && status === "expired";
       if (!claimed && !expire) {
         return null;
@@ -158,6 +210,35 @@ export function createKvsStore(kv: KeyValue): RecordStore {
         throw error;
       }
       return finished;
+    },
+    async completeApproval(id, decidedBy, audit) {
+      const action = await readRecord<PendingAction>(kv, pendingKey(id));
+      if (action?.status === "approved") return true;
+      if (action?.status !== "claimed") return false;
+      const finished: PendingAction = {
+        ...action, status: "approved", decidedBy, decidedAt: new Date().toISOString(),
+      };
+      const eventId = `evt_${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
+      const event = { ...auditFrom(audit), id: eventId };
+      await withLock(kv, `lock:${RECENT}`, async () => {
+        const entries: Array<{ key: string; value: unknown }> = [
+          { key: pendingKey(id), value: finished },
+          { key: auditKey(event.id), value: event },
+          { key: RECENT, value: keepRecent(await readRecentRows(kv), { id: event.id, ts: event.ts }) },
+        ];
+        const agentUse = await nextUse(kv, event);
+        if (agentUse) entries.push(agentUse);
+        if (!isActivityIssueKey(event.issueKey) || event.agentId === "unknown") {
+          await kv.setAtomically(entries);
+          return;
+        }
+        const key = issueActivityKey(event.issueKey);
+        await withLock(kv, `lock:${key}`, async () => {
+          const value = keepRecent(await readIssueActivity(kv, key), issueActivityEvent(event));
+          await kv.setAtomically([...entries, { key, value }]);
+        });
+      });
+      return true;
     },
     async claimPending(id) {
       const locked = await kv.create(claimKey(id), { id });
@@ -200,6 +281,44 @@ function auditKey(id: string): string {
   return `audit:${id}`;
 }
 
+function isAuditPrefix(value: unknown): value is string {
+  return typeof value === "string" && /^audit:evt_[a-f0-9]{0,32}$/.test(value);
+}
+
+async function backfillIssueRows(kv: KeyValue, rows: Array<{ value: unknown }>): Promise<void> {
+  const byIssue = new Map<string, IssueActivityEvent[]>();
+  for (const { value } of rows) {
+    const event = asAudit(value);
+    if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
+    const events = byIssue.get(event.issueKey) ?? [];
+    events.push(issueActivityEvent(event));
+    byIssue.set(event.issueKey, events);
+  }
+  for (const [issueKey, events] of byIssue) await mergeIssueActivity(kv, issueKey, events);
+}
+
+function issueActivityKey(issueKey: string): string {
+  return `index:issue-activity:${issueKey}`;
+}
+
+async function readIssueActivity(kv: KeyValue, key: string): Promise<IssueActivityEvent[]> {
+  return (await readRecord<IssueActivityEvent[]>(kv, key)) ?? [];
+}
+
+async function noteIssueActivity(kv: KeyValue, event: AuditEvent): Promise<void> {
+  if (isActivityIssueKey(event.issueKey) && event.agentId !== "unknown") {
+    await mergeIssueActivity(kv, event.issueKey, [issueActivityEvent(event)]);
+  }
+}
+
+async function mergeIssueActivity(kv: KeyValue, issueKey: string, events: IssueActivityEvent[]): Promise<void> {
+  const key = issueActivityKey(issueKey);
+  await withLock(kv, `lock:${key}`, async () => {
+    const previous = await readIssueActivity(kv, key);
+    await kv.set(key, events.reduce<IssueActivityEvent[]>(keepRecent, previous));
+  });
+}
+
 function useKey(agentId: string): string {
   return `use:${agentId}`;
 }
@@ -208,16 +327,18 @@ async function noteRecent(kv: KeyValue, event: AuditEvent): Promise<void> {
   await withLock(kv, `lock:${RECENT}`, async () => {
     const rows = await readRecentRows(kv);
     await kv.set(RECENT, keepRecent(rows, { id: event.id, ts: event.ts }));
+    const agentUse = await nextUse(kv, event);
+    if (agentUse) await kv.set(agentUse.key, agentUse.value);
   });
 }
 
-async function noteUse(kv: KeyValue, event: AuditEvent): Promise<void> {
+async function nextUse(kv: KeyValue, event: AuditEvent) {
   const key = useKey(event.agentId);
   const current = await kv.get(key);
   if (typeof current === "string" && current >= event.ts) {
-    return;
+    return null;
   }
-  await kv.set(key, event.ts);
+  return { key, value: event.ts };
 }
 
 async function readRecent(kv: KeyValue): Promise<string[]> {
@@ -296,11 +417,11 @@ async function addId(kv: KeyValue, index: string, id: string): Promise<void> {
   });
 }
 
-async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>): Promise<T> {
+async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>, ttlMs = LOCK_TTL_MS): Promise<T> {
   const owner = randomBytes(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (;;) {
-    if (await kv.acquireLock(lock, owner, LOCK_TTL_MS)) {
+    if (await kv.acquireLock(lock, owner, ttlMs)) {
       try {
         return await body();
       } finally {

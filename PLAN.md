@@ -4,6 +4,8 @@ An agent implements this repository by finishing Phases 0–11 in order. Start a
 
 This file is the sequence and the done-checks. Product behavior stays in the docs below. When this plan and a doc disagree on **order**, follow this plan. When they disagree on **behavior**, follow the doc.
 
+The [repository checklist](docs/PLAN_CHECKLIST.md) checks each plan item against the implementation and available evidence.
+
 ## Sources
 
 Read a doc when the work touches the trigger. Leave it unread otherwise.

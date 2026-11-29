@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createKvsStore, type KeyValue } from "./kvs.ts";
+import { RECENT_AUDIT_LIMIT } from "./memory.ts";
 
 function memoryKv(values = new Map<string, unknown>()): KeyValue {
   const locks = new Map<string, { owner: string; expires: number }>();
@@ -10,6 +11,9 @@ function memoryKv(values = new Map<string, unknown>()): KeyValue {
     },
     async set(key, value) {
       values.set(key, value);
+    },
+    async setAtomically(entries) {
+      for (const { key, value } of entries) values.set(key, value);
     },
     async create(key, value) {
       if (values.has(key)) {
@@ -39,10 +43,105 @@ function memoryKv(values = new Map<string, unknown>()): KeyValue {
         .filter(([key]) => key.startsWith(prefix))
         .map(([key, value]) => ({ key, value }));
     },
+    async firstPage(prefix, limit) {
+      const rows = await this.list(prefix);
+      return { rows: rows.slice(0, limit), hasMore: rows.length > limit };
+    },
   };
 }
 
 describe("kvs store", () => {
+  it("commits an approved action with its audit and both indexes", async () => {
+    const kv = memoryKv();
+    let available = false;
+    const store = createKvsStore({
+      ...kv,
+      async setAtomically(entries) {
+        if (!available) throw new Error("storage unavailable");
+        return kv.setAtomically(entries);
+      },
+    });
+    const action = await store.createPending({
+      agentId: "agt_1", tool: "jira_update_fields", issueKey: "SPIKE-1", diff: [], args: {},
+    });
+    assert.equal((await store.claimPending(action.id))?.status, "claimed");
+    const audit = {
+      agentId: action.agentId, tool: action.tool, issueKey: action.issueKey, project: "SPIKE",
+      outcome: "approved" as const, reason: null, before: null, after: null,
+      injectionFlagged: false, requestId: action.id,
+    };
+    await assert.rejects(store.completeApproval(action.id, "admin", audit), /storage unavailable/);
+    assert.equal((await store.getPending(action.id))?.status, "claimed");
+    assert.deepEqual(await store.listAudits(), []);
+    available = true;
+    assert.equal(await store.completeApproval(action.id, "admin", audit), true);
+    assert.equal(await store.completeApproval(action.id, "admin", audit), true);
+    assert.equal((await store.getPending(action.id))?.status, "approved");
+    const [event] = await store.recentAudits();
+    assert.equal(event?.requestId, action.id);
+    assert.deepEqual((await store.recentIssueActivity("SPIKE-1")).map((row) => row.id), [event.id]);
+    assert.equal((await store.listAudits()).length, 1);
+  });
+
+  it("loads the bounded issue index and resumes legacy backfill after an interruption", async () => {
+    const kv = memoryKv();
+    const prefixes: string[] = [];
+    let failNext = false;
+    const store = createKvsStore({
+      ...kv,
+      async list() { return assert.fail("scanned full audit history"); },
+      async firstPage(prefix, limit) {
+        prefixes.push(prefix);
+        if (failNext) throw new Error("interrupted");
+        const page = await kv.firstPage(prefix, limit);
+        assert.ok(page.rows.length <= 20);
+        return page;
+      },
+    });
+    const old = {
+      id: "evt_0000000000000000",
+      ts: "2026-11-10T00:00:00.000Z",
+      agentId: "agt_1",
+      tool: "jira_get_issue",
+      issueKey: "SPIKE-1",
+      project: "SPIKE",
+      outcome: "allowed" as const,
+      reason: null,
+      before: null,
+      after: null,
+      injectionFlagged: false,
+      requestId: "old",
+    };
+    await kv.set(`audit:${old.id}`, old);
+    const latest = await store.appendAudit({ ...old, ts: "2026-11-30T00:00:00.000Z", requestId: "new" });
+    for (let i = 0; i <= RECENT_AUDIT_LIMIT; i += 1) {
+      const id = `evt_${(i % 16).toString(16)}${(i + 1).toString(16).padStart(15, "0")}`;
+      await kv.set(`audit:${id}`, {
+        ...old, id, issueKey: "SPIKE-2", ts: new Date(Date.UTC(2026, 10, 30, 0, i)).toISOString(), requestId: `other-${i}`,
+      });
+    }
+    assert.deepEqual((await store.recentIssueActivity("SPIKE-1")).map((event) => event.id), [latest.id]);
+    assert.deepEqual(prefixes, []);
+    await store.backfillIssueActivity();
+    assert.equal(prefixes.length, 8);
+    failNext = true;
+    await assert.rejects(store.backfillIssueActivity(), /interrupted/);
+    failNext = false;
+    await store.backfillIssueActivity();
+    assert.equal(prefixes[8], prefixes[9]);
+    await store.backfillIssueActivity();
+    assert.equal(prefixes.filter((prefix) => prefix === "audit:evt_").length, 1);
+    const activity = await store.recentIssueActivity("SPIKE-1");
+    assert.deepEqual(activity.map((event) => event.id), [latest.id, old.id]);
+    assert.equal(Object.hasOwn(activity[0], "after"), false);
+    const busyIssue = await store.recentIssueActivity("SPIKE-2");
+    assert.equal(busyIssue.length, RECENT_AUDIT_LIMIT);
+    assert.ok(busyIssue[0].ts > busyIssue.at(-1)!.ts);
+    const pages = prefixes.length;
+    await store.backfillIssueActivity();
+    assert.equal(prefixes.length, pages);
+  });
+
   it("resolves an agent by token hash", async () => {
     const store = createKvsStore(memoryKv());
     const policy = await store.createPolicy({

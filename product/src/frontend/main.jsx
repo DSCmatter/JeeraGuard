@@ -1,13 +1,18 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { view } from "@forge/bridge";
 import App from "./App.jsx";
+import IssueActivity from "./IssueActivity.jsx";
 import "./styles.css";
 
 const host = document.getElementById("root");
 if (host) {
-  createRoot(host).render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
+  const root = createRoot(host);
+  function render(Panel) {
+    root.render(<React.StrictMode><Panel /></React.StrictMode>);
+  }
+  void view.getContext().then(
+    (context) => render(context.moduleKey === "jiraguard-issue-activity" ? IssueActivity : App),
+    () => render(App),
   );
 }

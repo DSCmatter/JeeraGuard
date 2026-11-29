@@ -1,4 +1,11 @@
 modules:
+  jira:issuePanel:
+    - key: jiraguard-issue-activity
+      resource: admin
+      title: JiraGuard activity
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resolver:
+        function: issue-activity-resolver
   jira:globalPage:
     - key: jiraguard-app
       resource: admin
@@ -19,11 +26,20 @@ modules:
         authentication: none
       response:
         type: dynamic
+  scheduledTrigger:
+    - key: issue-activity-backfill-schedule
+      function: issue-activity-backfill
+      interval: hour
   function:
     - key: mcp
       handler: index.mcpHandler
     - key: admin-resolver
       handler: index.adminResolver
+    - key: issue-activity-resolver
+      handler: index.issueActivityResolver
+    - key: issue-activity-backfill
+      handler: index.backfillIssueActivity
+      timeoutSeconds: 300
 resources:
   - key: admin
     path: static/admin-ui

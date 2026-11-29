@@ -86,9 +86,25 @@ Observed policy-bypass successes were **0 for the initial scoped live read and d
 | Track | Status | Evidence or open work |
 |---|---|---|
 | Best app with Atlassian MCP | Product endpoint verified | Live smoke proves JSON-RPC initialization, catalog, and calls over HTTP. Eligibility still requires the final rules check. |
-| Best Agents | Not implemented | The product manifest has no Rovo modules. Phase 9 remains separate work. |
+| Best Agents | Separate owner | This checkout has no Rovo modules. Integrate the Phase 9 work and its deployment evidence before claiming the bonus. |
 | Teamwork Graph | Not implemented | No Teamwork Graph module or API integration was assessed. |
 | Marketplace | Unverified | No listing or review ticket is recorded here. |
+
+## Phase 10 acceptance
+
+Phase 10 branch snapshot, 30 Nov 2026. Development-site acceptance for this build is pending. The previous test deployment supplied partial field allow-list evidence. P1-1 one-click revert is deferred.
+
+| Item | Branch evidence | Development evidence |
+|---|---|---|
+| P1-1 Revert | The Audit table exposes the stored before and after values and opens the Jira issue for manual review. The resolver rejects the old automatic revert command. | Manual review pending. One-click revert acceptance is open. |
+| P1-2 Field allow-list | MCP tests allow labels and deny a mixed labels/assignee update before queuing it. The denial lists `labels`. | [PR #11](https://github.com/DSCmatter/JiraGuard/pull/11) proved labels and denied summary on a reviewer-owned deployment. The target-site labels/assignee pair is pending. |
+| P1-3 Rate limits | Admin tests validate and save per-agent quotas. Concurrent read tests enforce the quota and verify the retry message. The admin resolver returns a throttle alert even with filtered audit rows. | Pending. |
+| P1-4 Issue panel | Tests verify Jira-user access, a bounded per-issue read, and resumable legacy backfill in bounded batches. Panel loads use the index without scanning audit history. | Pending. |
+| P1-5 Injection modes | Admin tests save agent modes. MCP tests verify annotate, repeated span redaction, and field withholding with audit flags. | Pending. |
+| P1-6 Audit export | The admin export test checks matching JSON and CSV rows and protects CSV formula-like cells. The UI uses the last applied filters. | Pending. |
+| `jira_create_issue` | MCP tests cover project restriction, all three write modes, and digit-only names. Jira adapter tests verify the distinct name and ID payloads. | Pending. |
+
+Run the development checks in the order listed in the [plan checklist](PLAN_CHECKLIST.md#phase-10-p1). The Jira Cloud REST API does not document a conditional issue update that could prevent a concurrent edit from being overwritten by an automatic revert.
 
 ## Follow-up approval test with testing_2
 
@@ -138,7 +154,7 @@ passed.
 - MCP server version reported by the smoke test: `0.3.0`
 - Tested commit: 152a385
 - [Redacted smoke output](evidence/phase8/fresh-site-smoke.txt)
-- [App-page screenshot](evidence/phase8/cropped/fresh-site-app.png)
+- [App-page screenshot](evidence/phase8/fresh-site-app.png)
 
 ## Remaining Phase 8 gates
 

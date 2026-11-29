@@ -42,7 +42,7 @@ JiraGuard is built entirely on Forge and integrates with Jira through its REST A
 | 1:55 | Attempt on project B is denied (clear message) | Denial + audit row |
 | 2:25 | Transition under `approve` → held → approve → applied | Approvals tab, diff |
 | 3:00 | **Attack:** malicious comment tells the agent to reassign issues | Guard flags it; write held; audit shows `injection_flagged` |
-| 3:45 | Revert a change; revoke the agent; next call fails | Audit tab, revoke |
+| 3:45 | Review an audited change in Jira, revoke the agent, and show the next call failing | Audit tab, issue view, and revoke |
 | 4:15 | Recap + what's next (Marketplace, Confluence/Bitbucket) | Closing slide |
 
 Tip: rehearse with seeded data so every beat works on the first take. Record a backup take.
@@ -54,7 +54,7 @@ Tip: rehearse with seeded data so every beat works on the first take. Record a b
 | Technological Implementation | Forge-hosted MCP endpoint, policy engine, approval flow, storage, admin UI, Jira REST integration |
 | Design | Clear admin page, diff-based approvals, readable audit timeline, actionable error messages |
 | Potential Impact | Unblocks safe AI adoption for teams; auditability for security/compliance |
-| Innovation | Governance layer for agents (per-agent scopes, approval, injection guard, revert), beyond a plain MCP wrapper. Note existing Forge MCP precedent (e.g., Bitbucket) and differentiate on these features |
+| Innovation | Per-agent scopes, approval, an injection guard, and an audit trail with Jira issue review |
 | Presentation | Attack-and-defense demo with a clear story |
 
 ## Pre-Submission QA

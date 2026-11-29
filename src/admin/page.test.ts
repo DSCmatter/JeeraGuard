@@ -22,7 +22,7 @@ const bridgeStub: Plugin = {
     build.onLoad({ filter: /.*/, namespace: "bridge-stub" }, () => ({
       loader: "js",
       resolveDir: modules,
-      contents: "export function invoke() { return Promise.resolve(null); }",
+      contents: "export function invoke() { return Promise.resolve(null); } export const router = { open: async () => {} };",
     }));
   },
 };
