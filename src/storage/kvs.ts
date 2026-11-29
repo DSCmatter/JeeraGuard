@@ -5,7 +5,6 @@ import {
   type AuditEvent,
   type NewAudit,
   type NewPending,
-  type NewPolicy,
   type PendingAction,
   type PolicyRecord,
 } from "../domain/records.ts";
@@ -13,7 +12,6 @@ import {
   auditMatches,
   keepRecent,
   type AuditQuery,
-  type PendingQuery,
   type RecordStore,
 } from "./memory.ts";
 

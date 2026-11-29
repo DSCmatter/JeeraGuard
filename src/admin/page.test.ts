@@ -19,7 +19,7 @@ const bridgeStub: Plugin = {
   name: "bridge-stub",
   setup(build) {
     build.onResolve({ filter: /^@forge\/bridge$/ }, (args) => ({ path: args.path, namespace: "bridge-stub" }));
-    build.onLoad({ filter: /.*/, namespace: "bridge-stub" }, (args) => ({
+    build.onLoad({ filter: /.*/, namespace: "bridge-stub" }, () => ({
       loader: "js",
       resolveDir: modules,
       contents: "export function invoke() { return Promise.resolve(null); }",
