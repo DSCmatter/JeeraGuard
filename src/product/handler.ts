@@ -1,11 +1,15 @@
 import { asApp, asUser, route, webTrigger } from "@forge/api";
 import { makeResolver, type Request } from "@forge/resolver";
-import { ForgeKvsAPIError, kvs, WhereConditions } from "@forge/kvs";
+import { Filter, FilterConditions, ForgeKvsAPIError, kvs, WhereConditions } from "@forge/kvs";
 import { handleAdmin, parseAccountId } from "../admin/desk.ts";
 import { handleMcp, type WebtriggerRequest, type WebtriggerResponse } from "../gate/handle.ts";
 import { createCloudJira, type JiraHttp } from "../jira/cloud.ts";
 import { ensureProofAgent } from "./proof.ts";
 import { createKvsStore } from "../storage/kvs.ts";
+
+const lockEntity = "storage-lock";
+type StorageLock = { owner: string; expires: string };
+const locks = kvs.entity<StorageLock>(lockEntity);
 
 const store = createKvsStore({
   async get(key) {
@@ -27,6 +31,47 @@ const store = createKvsStore({
   },
   async delete(key) {
     await kvs.delete(key);
+  },
+  async acquireLock(key, owner, ttlMs) {
+    const current = await locks.get(key);
+    const now = Date.now();
+    if (current && Date.parse(current.expires) > now) {
+      return false;
+    }
+    const next = { owner, expires: new Date(now + ttlMs).toISOString() };
+    try {
+      if (current) {
+        await kvs.transact().set(key, next, {
+          entityName: lockEntity,
+          conditions: new Filter<StorageLock>().and("owner", FilterConditions.equalTo(current.owner)),
+        }).execute();
+      } else {
+        await locks.set(key, next, { keyPolicy: "FAIL_IF_EXISTS" });
+      }
+      return true;
+    } catch (error) {
+      if (error instanceof ForgeKvsAPIError) {
+        if (error.code === "KEY_CONFLICT") {
+          return false;
+        }
+        if (current && (await locks.get(key))?.owner !== current.owner) {
+          return false;
+        }
+      }
+      throw error;
+    }
+  },
+  async releaseLock(key, owner) {
+    try {
+      await kvs.transact().delete(key, {
+        entityName: lockEntity,
+        conditions: new Filter<StorageLock>().and("owner", FilterConditions.equalTo(owner)),
+      }).execute();
+    } catch (error) {
+      if (!(error instanceof ForgeKvsAPIError) || (await locks.get(key))?.owner === owner) {
+        throw error;
+      }
+    }
   },
   async list(prefix) {
     const rows: Array<{ key: string; value: unknown }> = [];

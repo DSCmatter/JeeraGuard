@@ -1,0 +1,62 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install product dependencies for tests
+        working-directory: product
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Bundle handler
+        run: npm run bundle
+
+      - name: Check handler bundle is committed
+        run: git diff --exit-code -- product/src/index.js
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Build policy pages
+        run: uvx --from mkdocs-material mkdocs build --config-file mkdocs-site/mkdocs.yml --site-dir ${{ github.workspace }}/mkdocs-site/site
+
+      - name: Check policy pages
+        run: npm run check:policy
+
+      - name: Install product dependencies
+        working-directory: product
+        run: npm ci
+
+      - name: Build product UI
+        working-directory: product
+        run: npm run build
+
+      - name: Check product UI build is committed
+        run: git diff --exit-code -- product/static/admin-ui

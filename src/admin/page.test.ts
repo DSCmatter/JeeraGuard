@@ -10,12 +10,16 @@ const require = createRequire(import.meta.url);
 const modules = path.resolve("product/node_modules");
 const frontend = path.resolve("product/src/frontend");
 
+declare global {
+  var __adminHtml: string;
+}
+
 // The page talks to Jira only through the bridge, so the stub is the whole contract.
 const bridgeStub: Plugin = {
   name: "bridge-stub",
   setup(build) {
     build.onResolve({ filter: /^@forge\/bridge$/ }, (args) => ({ path: args.path, namespace: "bridge-stub" }));
-    build.onLoad({ filter: /.*/, namespace: "bridge-stub" }, (args) => ({
+    build.onLoad({ filter: /.*/, namespace: "bridge-stub" }, () => ({
       loader: "js",
       resolveDir: modules,
       contents: "export function invoke() { return Promise.resolve(null); }",
