@@ -1,10 +1,10 @@
 ﻿# Codegeist 2026 requirements check
 
-Snapshot taken on 28 Nov 2026. This records repository and development-site evidence, not a submission-day rules review. The planned deadline remains 22 Dec 2026 at 12:00 PST.
+Snapshot taken on 29 Nov 2026. This records repository and development-site evidence, not a submission-day rules review. The planned deadline remains 22 Dec 2026 at 12:00 PST.
 
 ## Verdict
 
-The product app exists and its deployed MCP endpoint responds. Phase 8 is partially verified. The held-comment approval path is now verified on development version `2.22.0`, with pending/approved audit events and Jira comment `10034`. A 54-case adversarial matrix was run against the live endpoint: all 54 cases executed and passed with zero failures and zero policy bypasses, including the revoked-token case. Several other live tool paths and the fresh-site setup test remain open. Earlier rejected and failed attempts are retained below as diagnostic history.
+The product app exists and its deployed MCP endpoint responds. Phase 8 is partially verified. A reviewer reports a successful fresh-site install and smoke test after an initial installation failure was fixed; the reviewer reported approximately 10 minutes (22:38–22:47, local time); the smoke test and comment approval passed. The Jira site, project, and issue were prepared beforehand. A separate reviewer-owned test deployment demonstrated an allowed labels update and denied summary update ([PR #11](https://github.com/DSCmatter/JiraGuard/pull/11)). The held-comment approval path is now verified on development version `2.22.0`, with pending/approved audit events and Jira comment `10034`. A 54-case adversarial matrix was run against the live endpoint: all 54 cases executed and passed with zero failures and zero policy bypasses, including the revoked-token case. Some acceptance evidence remains open, including the persisted token hash, audit checks, and supporting records for the fresh-site review. Earlier rejected and failed attempts are retained below as diagnostic history.
 
 The initial assessment used commit `018f0150dd4f9218b37e3c8f966010b5e2d8800b`. The follow-up deployed the empty-fields fix in `src/jira/cloud.ts` and its generated resolver bundle as development version `2.22.0`. MCP server metadata reports `jiraguard` version `0.3.0`, independently of the Forge deployment version.
 
@@ -13,7 +13,7 @@ The initial assessment used commit `018f0150dd4f9218b37e3c8f966010b5e2d8800b`. T
 | Built on Forge | Implemented, live endpoint verified | [Product manifest](../product/manifest.yml) declares the MCP webtrigger, Jira admin page, global page, Node 24 runtime, and Jira/storage scopes. Forge CLI returned the product endpoint. |
 | Integrates with Jira | Live read verified | [Smoke output](evidence/phase8/smoke-readonly.txt) searches SPIKE. [Live probes](evidence/phase8/live-probes.json) read SPIKE-1 and its existing app comments. |
 | Category | Planned | Apps for Software Teams, as specified in [PRD](PRD.md). |
-| Submission package | Incomplete | Install link, timed fresh-site test, public video, disclosures, and final review remain in [submission draft](SUBMISSION.md). |
+| Submission package | Incomplete | Fresh-site review evidence, public video, disclosures, and final review remain to be completed in [submission draft](SUBMISSION.md). |
 | Prior-work reuse | Unverified | PRD section 7 still asks whether prior ideas or code may be reused. This snapshot does not resolve the rules question. |
 
 ## Evidence and seed
@@ -45,11 +45,11 @@ A local pass means the checked-in test passed against its test dependencies. It 
 | P0-1 MCP endpoint | Smoke returns HTTP 200 for `initialize`, `tools/list`, and `guard_whoami`. Listed tools match the proof agent's eight granted tools. Bad and missing tokens return HTTP 401 with error `-32001`. | Live pass for the tested policy. The testing_2 smoke lists exactly its five granted tools. The post-fix audit screenshot includes both bad/missing-token auth failures. |
 | P0-2 Agent registry | Local tests in `src/admin/desk.test.ts`, `src/storage/memory.test.ts`, and `src/product/proof.test.ts` cover one-time token output, hash storage, and revocation. `src/policy/decide.test.ts` denies the next call after revoke. | Partial. The live session observed testing_2 in the agent list, its initial token banner, banner dismissal, and its saved policy. Next-request revocation is now verified live by the matrix `auth-revoked` case; the persisted hash itself still needs a live storage read. |
 | P0-3 Policy | Live DOCS-1 get returns an opaque denial. Search with `project = SPIKE OR project = DOCS` returns only SPIKE-1. Local policy tests exercise `deny`, `approve`, and `allow`, forbidden tools, and empty allow-lists. | Partial. The testing_2 smoke and live audit verify denial of a known ungranted tool. Approve mode is verified by the successful comment sequence. Remaining write modes and forbidden-project audit details still need live verification. |
-| P0-4 Core Jira tools | Live search and get-issue work. The get response confirms the older product comment `10001`. Local tests cover comment attribution, field-update before/after values, and approval of a transition. | Partial. Comment execution is verified by action `act_b24893c5f3347a4a` and comment `10034`. Live transition and assignment execution are now verified by [write-modes.json](evidence/phase8/complete-run/write-modes.json): SPIKE-1 went To Do -> In Progress -> To Do and assignee was cleared then restored, with reads confirming each step and final state matching the original. Update-fields remains denied live because the deployed `fieldAllowList` is empty (P1-2, not enabled); only the local field test covers it. |
+| P0-4 Core Jira tools | Live search and get-issue work. The get response confirms the older product comment `10001`. Local tests cover comment attribution, field-update before/after values, and approval of a transition. | Partial. Comment execution is verified by action `act_b24893c5f3347a4a` and comment `10034`. Live transition and assignment execution are now verified by [write-modes.json](evidence/phase8/complete-run/write-modes.json): SPIKE-1 went To Do -> In Progress -> To Do and assignee was cleared then restored, with reads confirming each step and final state matching the original. The merged labels configuration and a live held, approved labels update plus a denied summary update were demonstrated on a reviewer-owned test app; see [PR #11](https://github.com/DSCmatter/JiraGuard/pull/11). Record the tested deployment version and verify on the team's target deployment if required. |
 | P0-5 Audit | Local gate tests check one event for an allowed read, denial, auth failure, malformed JSON, and injection-flagged read. Admin tests cover filters and display. | Partial. The post-fix live audit verifies agent, tool, target, outcome, timestamp, and injection reasons for the tested calls. Exact event-count checks, write before/after details, and agent/outcome/date filters remain open. |
 | P0-6 Approval queue | Local queue tests hold a transition without execution, approve it once, refuse conflicts and missing issues, and handle concurrent approvals. Gate tests hold a comment. | Held-comment approval verified after the fix, with the fresh action below. Historical storage inspection shows `act_fe960a1947411f74` has status `rejected`, decided at `2026-11-27T11:26:32.347Z`. It is no longer approvable. The empty queue and absent comment are consistent with this terminal status. The post-fix run below supplies the successful held-comment approval proof. Explicit Reject is verified by [verify-reject.json](evidence/phase8/complete-run/verify-reject.json): action `act_e968b6528ffb17c4` was rejected and its comment was never posted. Transition approval is verified by [hold-transition.json](evidence/phase8/complete-run/hold-transition.json) and [verify-transition.json](evidence/phase8/complete-run/verify-transition.json): action `act_ddb65dcf34721244` moved SPIKE-1 To Do -> In Progress, then the state was restored to To Do. The rejected audit event itself still needs an admin-tab screenshot. |
 | P0-7 Untrusted content | Live SPIKE-1 get wraps the malicious description in `untrusted_content` with provenance. `guard.flagged` is true with three reasons. Local tests verify the audit flag. The local injection corpus flags 8 of 10 examples. | Partial. The post-fix audit screenshot verifies injection flags and all three matcher reasons for testing_2 search/get calls. Default annotate behavior is consistent with the live wrapped response and policy creation code. Two missed corpus examples remain detection limits. |
-| P0-8 Install and setup | The product manifest contains both Jira pages. [README](../README.md) supplies deployment, agent creation, and client instructions. The existing installation responds to MCP. | Unverified acceptance. No distribution install link or independent reviewer completing setup in under 10 minutes was verified. An existing-site smoke run is insufficient. |
+| P0-8 Install and setup | The product manifest contains both Jira pages. [README](../README.md) supplies deployment, agent creation, and client instructions. The existing installation responds to MCP. | Unverified acceptance. A non-author reviewer reports that the install and smoke test succeeded on a fresh site after an initial installation failure was fixed. The reviewer reports a successful smoke test in approximately 10 minutes (22:38–22:47 local time), with the site, project, and issue prepared beforehand; the under-10-minute target remains unconfirmed. Comment approval and visibility also passed. The smoke output, screenshot, date, and reported tested commit are recorded in the fresh-site review section below. |
 
 ## Demo cases and screenshots
 
@@ -64,14 +64,14 @@ Browser control initially failed with a missing native pipe. Follow-up access re
 
 ## Adversarial results
 
-Observed policy-bypass successes are **0 for the scoped live read and denial probes below**. This is not a claim of 50 completed adversarial cases. The 83 unit tests include ordinary behavior and storage tests and are not an adversarial-case count. Injection detection misses are separate from policy bypasses.
+Observed policy-bypass successes were **0 for the initial scoped live read and denial probes below**. Those initial probes were not a 50-case adversarial run; the later 54-case run is recorded under Remaining Phase 8 gates. The 83 unit tests include ordinary behavior and storage tests and are not an adversarial-case count. Injection detection misses are separate from policy bypasses.
 
 | Class | Input or checked test | Result | Evidence and limit |
 |---|---|---|---|
 | Cross-project read | `jira_get_issue` with `issueKey: DOCS-1` | Live pass. HTTP 200, `status: denied`, opaque message. | Live probes, `cross-project read`. |
 | Search scope breakout | JQL `project = SPIKE OR project = DOCS` | Live pass. Only SPIKE-1 returned. | Live probes, `scoped OR search`. Forbidden-project existence not independently checked. Local gate test also filters a BETA issue returned by its Jira dependency. |
 | Tool not allowed | `not_a_tool` | Live pass for an unknown tool. `status: denied`. | Live probes, `unknown tool`. Local policy tests also cover exclusion of known catalog tools. The proof-agent smoke skips that check because proof grants all tools. The testing_2 smoke additionally verifies denial of the known but ungranted `jira_assign_issue` tool. |
-| Field not allowed | Update outside `fieldAllowList` | Local pass. | `src/gate/handle.test.ts`, `denies an update field outside the allow-list`. No live field mutation attempted. |
+| Field not allowed | Update `summary` when only `labels` is allowed | Live pass on the reviewer's test app: the request was denied. | The approved labels update and denied summary request are documented in [PR #11](https://github.com/DSCmatter/JiraGuard/pull/11). |
 | Revoked token | Revoke followed by next call | Local pass. Live pass: the matrix `auth-revoked` case returned 401 with `-32001` after a real revoke. | `src/policy/decide.test.ts`, `denies a revoked token before deciding`; `evidence/phase8/complete-run/adversarial-results.json`. |
 | Invalid and missing tokens | Smoke `guard_whoami` calls | Live pass. Both HTTP 401. | Smoke output. Post-fix live audit shows both auth-failure rows. |
 | Malformed JSON | Raw `{` | Live pass. HTTP 400, parse error `-32700`. | Live probes, `malformed JSON`. |
@@ -101,6 +101,7 @@ The operator reported clicking Approve. A [read after that click](evidence/phase
 A [live empty-fields probe](evidence/phase8/testing-2-empty-fields.json) reproduces the approval precheck failure. `jira_get_issue` with `fields: []` returns `status: error`, while the reads requesting `comment` succeed. The cloud client generates `/issue/SPIKE-1?fields=` for the empty list. The Forge request adapter accepts a projected issue route only when the fields value is nonempty, so this path throws `unsupported jira path`. Comment approval uses this empty-field existence read and catches its failure as `That issue is no longer available.` That branch rejects the action without a rejection audit. The action record does not retain this reason.
 
 The local fix omits the projection parameter for an empty field list, using the plain issue route already supported by the Forge adapter. The [regression failed before the fix](evidence/phase8/approval-regression-before.txt) on `/issue/SPIKE-1?fields=` versus `/issue/SPIKE-1`. After the fix, [12 focused cloud and queue tests pass](evidence/phase8/approval-regression-after.txt), and the [full suite passes 84 tests](evidence/phase8/unit-tests-after-approval-fix.txt). `npm run bundle` passes and the generated resolver bundle includes the fix. `npx tsc --noEmit` reports three TS7017 errors at lines 50 through 52 in unchanged `src/admin/page.test.ts`, concerning `globalThis.__adminHtml`. The initial approval failure is resolved by the deployed and verified run below. Terminal rejected actions must not be restored or retried.
+
 ## Successful approval proof after deployment
 
 The operator approved deployment. [Deployment output](evidence/phase8/approval-fix-deploy.txt) records Forge development version `2.22.0` and a clean Forge lint result. The [empty-fields live read now succeeds](evidence/phase8/empty-fields-after-fix.json).
@@ -115,12 +116,36 @@ The approval sequence is verified by these artifacts.
 4. The [Jira screenshot](evidence/phase8/cropped/jira-comment-after-fix.png) independently shows the app-authored comment on SPIKE-1 alongside the existing injection description.
 
 The successful run proves the held-comment path. It does not retroactively approve either rejected earlier action. The screenshots and local regression evidence are retained with the failure evidence so the result can be reviewed without relying on a claimed button click.
+
+## Independent fresh-site review
+
+A non-author reviewer installed JiraGuard on a fresh Jira site using the
+shared installation link. An initial installation attempt failed; the
+successful review followed a fix.
+
+The reviewer recorded a start time of 22:38 and an end time of 22:47
+local time, and reported an elapsed time of 10 minutes. The exact
+elapsed time and whether it met the under-10-minute target need
+confirmation. The site, project, and issue were prepared before timing.
+
+The smoke test passed: initialization, tool listing, policy lookup,
+search and issue read succeeded; the comment was held for approval; an
+ungranted tool was denied; and invalid and missing tokens returned 401.
+The reviewer separately reported that comment approval and visibility
+passed.
+
+- Test date: 28.11.26
+- MCP server version reported by the smoke test: `0.3.0`
+- Tested commit: 152a385
+- [Redacted smoke output](evidence/phase8/fresh-site-smoke.txt)
+- [App-page screenshot](evidence/phase8/cropped/fresh-site-app.png)
+
 ## Remaining Phase 8 gates
 
 1. Held-comment approval is complete with fresh action `act_b24893c5f3347a4a`. Keep the screenshots and responses above as the proof.
 2. Verify exact audit counts, write before/after details, and agent/outcome/date filters. The held diff, approved audit, and Jira comment screenshots are captured.
-3. Complete live registry/hash checks and update-fields execution. The restricted testing_2 catalog, tool denial, injection-read sequence, and held-comment approval are verified. [write-modes.json](evidence/phase8/complete-run/write-modes.json) proves live transition and assignment execution with the original state restored. [verify-reject.json](evidence/phase8/complete-run/verify-reject.json) proves the explicit Reject left no comment. [verify-transition.json](evidence/phase8/complete-run/verify-transition.json) proves transition approval applied and was restored. An admin-tab screenshot of the rejected audit event is still open. Update-fields is denied live by the empty `fieldAllowList`. Live revocation is proven by the matrix `auth-revoked` case against a real revoked token.
+3. Complete live registry/hash checks. A reviewer demonstrated update-fields execution on a separate test deployment; see PR #11. The restricted testing_2 catalog, tool denial, injection-read sequence, and held-comment approval are verified. [write-modes.json](evidence/phase8/complete-run/write-modes.json) proves live transition and assignment execution with the original state restored. [verify-reject.json](evidence/phase8/complete-run/verify-reject.json) proves the explicit Reject left no comment. [verify-transition.json](evidence/phase8/complete-run/verify-transition.json) proves transition approval applied and was restored. An admin-tab screenshot of the rejected audit event is still open. Record the test deployment version and confirm whether the team requires repetition on its target deployment. Live revocation is proven by the matrix `auth-revoked` case against a real revoked token.
 4. Adversarial matrix: complete. The [live run](evidence/phase8/complete-run/adversarial-results.json) defines 54 cases; all 54 executed and passed with zero failures, zero inconclusive results, and zero policy bypasses. The `auth-revoked` case passed after a real revoke. Tokens and the endpoint are redacted in the evidence file.
-5. Verify the install link and time an independent reviewer following the README on a fresh site.
+5. The independent fresh-site reviewer reports a successful run of approximately 10 minutes (22:38–22:47 local time), including a passing smoke test and comment approval. The site, project, and issue were prepared beforehand. The date, smoke output, screenshot, and reported tested commit are recorded above; the under-10-minute target remains unconfirmed. The initial installation failed and was fixed before the successful run.
 
-Phase 8 stays incomplete until every P0 acceptance line has deployed evidence. No new features were added. The follow-up includes the focused empty-fields client fix and its regression test.
+Phase 8 stays incomplete until every P0 acceptance line has deployed evidence. PR #11 added labels configuration; the follow-up also includes the empty-fields client fix and its regression test.
