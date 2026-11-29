@@ -33,6 +33,14 @@ permissions:
     - write:jira-work
     - storage:app
 app:
+  storage:
+    entities:
+      - name: storage-lock
+        attributes:
+          owner:
+            type: string
+          expires:
+            type: string
   runtime:
     name: nodejs24.x
     memoryMB: 256

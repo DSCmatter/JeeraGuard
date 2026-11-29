@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createKvsStore, type KeyValue } from "./kvs.ts";
 
-function memoryKv(): KeyValue {
-  const values = new Map<string, unknown>();
+function memoryKv(values = new Map<string, unknown>()): KeyValue {
+  const locks = new Map<string, { owner: string; expires: number }>();
   return {
     async get(key) {
       return values.get(key);
@@ -20,6 +20,19 @@ function memoryKv(): KeyValue {
     },
     async delete(key) {
       values.delete(key);
+    },
+    async acquireLock(key, owner, ttlMs) {
+      const now = Date.now();
+      if ((locks.get(key)?.expires ?? 0) > now) {
+        return false;
+      }
+      locks.set(key, { owner, expires: now + ttlMs });
+      return true;
+    },
+    async releaseLock(key, owner) {
+      if (locks.get(key)?.owner === owner) {
+        locks.delete(key);
+      }
     },
     async list(prefix) {
       return [...values.entries()]
@@ -61,9 +74,7 @@ describe("kvs store", () => {
     const values = new Map<string, unknown>();
     let gate = Promise.resolve();
     const kv: KeyValue = {
-      async get(key) {
-        return values.get(key);
-      },
+      ...memoryKv(values),
       async set(key, value) {
         const turn = gate;
         let release: () => void = () => undefined;
@@ -73,21 +84,6 @@ describe("kvs store", () => {
         await turn;
         values.set(key, value);
         release();
-      },
-      async create(key, value) {
-        if (values.has(key)) {
-          return false;
-        }
-        values.set(key, value);
-        return true;
-      },
-      async delete(key) {
-        values.delete(key);
-      },
-      async list(prefix) {
-        return [...values.entries()]
-          .filter(([key]) => key.startsWith(prefix))
-          .map(([key, value]) => ({ key, value }));
       },
     };
     const store = createKvsStore(kv);
@@ -233,7 +229,7 @@ describe("kvs store", () => {
     assert.deepEqual(ids, ["agt_a", "agt_b"]);
   });
 
-  it("replaces an expired agent lock", async () => {
+  it("keeps both patches when callers compete for an expired agent lock", async () => {
     const kv = memoryKv();
     const store = createKvsStore(kv);
     await store.putAgent({
@@ -247,8 +243,13 @@ describe("kvs store", () => {
       last_used_at: null,
       policy_id: "pol_old",
     });
-    await kv.set("lock:agent:agt_stale", { owner: "dead", expires: Date.now() - 1 });
-    const patched = await store.patchAgent("agt_stale", { status: "revoked" });
-    assert.equal(patched?.status, "revoked");
+    await kv.acquireLock("lock:agent:agt_stale", "dead", 0);
+    await Promise.all([
+      store.patchAgent("agt_stale", { status: "revoked" }),
+      store.patchAgent("agt_stale", { policy_id: "pol_new" }),
+    ]);
+    const agent = await store.getAgent("agt_stale");
+    assert.equal(agent?.status, "revoked");
+    assert.equal(agent?.policy_id, "pol_new");
   });
 });

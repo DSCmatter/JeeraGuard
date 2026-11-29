@@ -2278,7 +2278,7 @@ var import_node_crypto2 = require("crypto");
 var AGENTS = "index:agents";
 var POLICIES = "index:policies";
 var RECENT = "index:audit-recent";
-var LOCK_TTL_MS = 15e3;
+var LOCK_TTL_MS = 6e4;
 var LOCK_WAIT_MS = 12e3;
 var LOCK_PAUSE_MS = 50;
 function createKvsStore(kv) {
@@ -2525,14 +2525,11 @@ async function withLock(kv, lock, body) {
   const owner = (0, import_node_crypto2.randomBytes)(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (; ; ) {
-    if (await takeLock(kv, lock, owner)) {
+    if (await kv.acquireLock(lock, owner, LOCK_TTL_MS)) {
       try {
         return await body();
       } finally {
-        const current = await kv.get(lock);
-        if (isLock(current) && current.owner === owner) {
-          await kv.delete(lock);
-        }
+        await kv.releaseLock(lock, owner);
       }
     }
     if (Date.now() > deadline) {
@@ -2540,25 +2537,6 @@ async function withLock(kv, lock, body) {
     }
     await new Promise((resolve) => setTimeout(resolve, LOCK_PAUSE_MS));
   }
-}
-async function takeLock(kv, lock, owner) {
-  const record = { owner, expires: Date.now() + LOCK_TTL_MS };
-  if (await kv.create(lock, record)) {
-    return true;
-  }
-  const current = await kv.get(lock);
-  if (isLock(current) && current.expires > Date.now()) {
-    return false;
-  }
-  await kv.delete(lock);
-  return kv.create(lock, record);
-}
-function isLock(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  const record = value;
-  return typeof record.owner === "string" && typeof record.expires === "number";
 }
 async function readIds(kv, index) {
   const value = await kv.get(index);
@@ -2598,6 +2576,8 @@ function matchesAudit(event, query) {
 }
 
 // src/product/handler.ts
+var lockEntity = "storage-lock";
+var locks = import_kvs.kvs.entity(lockEntity);
 var store = createKvsStore({
   async get(key) {
     return import_kvs.kvs.get(key);
@@ -2618,6 +2598,47 @@ var store = createKvsStore({
   },
   async delete(key) {
     await import_kvs.kvs.delete(key);
+  },
+  async acquireLock(key, owner, ttlMs) {
+    const current = await locks.get(key);
+    const now = Date.now();
+    if (current && Date.parse(current.expires) > now) {
+      return false;
+    }
+    const next = { owner, expires: new Date(now + ttlMs).toISOString() };
+    try {
+      if (current) {
+        await import_kvs.kvs.transact().set(key, next, {
+          entityName: lockEntity,
+          conditions: new import_kvs.Filter().and("owner", import_kvs.FilterConditions.equalTo(current.owner))
+        }).execute();
+      } else {
+        await locks.set(key, next, { keyPolicy: "FAIL_IF_EXISTS" });
+      }
+      return true;
+    } catch (error) {
+      if (error instanceof import_kvs.ForgeKvsAPIError) {
+        if (error.code === "KEY_CONFLICT") {
+          return false;
+        }
+        if (current && (await locks.get(key))?.owner !== current.owner) {
+          return false;
+        }
+      }
+      throw error;
+    }
+  },
+  async releaseLock(key, owner) {
+    try {
+      await import_kvs.kvs.transact().delete(key, {
+        entityName: lockEntity,
+        conditions: new import_kvs.Filter().and("owner", import_kvs.FilterConditions.equalTo(owner))
+      }).execute();
+    } catch (error) {
+      if (!(error instanceof import_kvs.ForgeKvsAPIError) || (await locks.get(key))?.owner === owner) {
+        throw error;
+      }
+    }
   },
   async list(prefix) {
     const rows = [];

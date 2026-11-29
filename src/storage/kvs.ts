@@ -20,13 +20,16 @@ export type KeyValue = {
   set(key: string, value: unknown): Promise<void>;
   create(key: string, value: unknown): Promise<boolean>;
   delete(key: string): Promise<void>;
+  acquireLock(key: string, owner: string, ttlMs: number): Promise<boolean>;
+  releaseLock(key: string, owner: string): Promise<void>;
   list(prefix: string): Promise<Array<{ key: string; value: unknown }>>;
 };
 
 const AGENTS = "index:agents";
 const POLICIES = "index:policies";
 const RECENT = "index:audit-recent";
-const LOCK_TTL_MS = 15_000;
+// The lease outlasts Forge's 55-second web trigger runtime.
+const LOCK_TTL_MS = 60_000;
 const LOCK_WAIT_MS = 12_000;
 const LOCK_PAUSE_MS = 50;
 
@@ -297,14 +300,11 @@ async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>): 
   const owner = randomBytes(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (;;) {
-    if (await takeLock(kv, lock, owner)) {
+    if (await kv.acquireLock(lock, owner, LOCK_TTL_MS)) {
       try {
         return await body();
       } finally {
-        const current = await kv.get(lock);
-        if (isLock(current) && current.owner === owner) {
-          await kv.delete(lock);
-        }
+        await kv.releaseLock(lock, owner);
       }
     }
     if (Date.now() > deadline) {
@@ -312,27 +312,6 @@ async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>): 
     }
     await new Promise((resolve) => setTimeout(resolve, LOCK_PAUSE_MS));
   }
-}
-
-async function takeLock(kv: KeyValue, lock: string, owner: string): Promise<boolean> {
-  const record = { owner, expires: Date.now() + LOCK_TTL_MS };
-  if (await kv.create(lock, record)) {
-    return true;
-  }
-  const current = await kv.get(lock);
-  if (isLock(current) && current.expires > Date.now()) {
-    return false;
-  }
-  await kv.delete(lock);
-  return kv.create(lock, record);
-}
-
-function isLock(value: unknown): value is { owner: string; expires: number } {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  const record = value as { owner?: unknown; expires?: unknown };
-  return typeof record.owner === "string" && typeof record.expires === "number";
 }
 
 async function readIds(kv: KeyValue, index: string): Promise<string[]> {
