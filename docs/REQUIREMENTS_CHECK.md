@@ -86,9 +86,25 @@ Observed policy-bypass successes were **0 for the initial scoped live read and d
 | Track | Status | Evidence or open work |
 |---|---|---|
 | Best app with Atlassian MCP | Product endpoint verified | Live smoke proves JSON-RPC initialization, catalog, and calls over HTTP. Eligibility still requires the final rules check. |
-| Best Agents | Not implemented | The product manifest has no Rovo modules. Phase 9 remains separate work. |
+| Best Agents | Separate owner | This checkout has no Rovo modules. Integrate the Phase 9 work and its deployment evidence before claiming the bonus. |
 | Teamwork Graph | Not implemented | No Teamwork Graph module or API integration was assessed. |
 | Marketplace | Unverified | No listing or review ticket is recorded here. |
+
+## Phase 10 acceptance
+
+Phase 10 branch snapshot, 30 Nov 2026. The seven items below passed local checks. Development-site acceptance for this build is pending. The previous test deployment supplied partial field allow-list evidence only.
+
+| Item | Branch evidence | Development evidence |
+|---|---|---|
+| P1-1 Revert | Admin resolver tests restore the recorded value once, append a linked `reverted` event, and refuse an intervening Jira change. The Audit table exposes the diff and the action. | Pending. |
+| P1-2 Field allow-list | MCP tests allow labels and deny a mixed labels/assignee update before queuing it. The denial lists `labels`. | [PR #11](https://github.com/DSCmatter/JiraGuard/pull/11) proved labels and denied summary on a reviewer-owned deployment. The target-site labels/assignee pair is pending. |
+| P1-3 Rate limits | Concurrent read tests enforce the quota and verify the retry message. The admin resolver returns a throttle alert even with filtered audit rows. | Pending. |
+| P1-4 Issue panel | Resolver tests check Jira user's issue access, scope the query to one issue, and return event metadata. | Pending. |
+| P1-5 Injection modes | Admin tests save agent modes. MCP tests verify annotate, repeated span redaction, and field withholding with audit flags. | Pending. |
+| P1-6 Audit export | The admin export test checks matching JSON and CSV rows and protects CSV formula-like cells. The UI uses the last applied filters. | Pending. |
+| `jira_create_issue` | MCP tests cover project restriction and all three write modes. The Jira adapter test checks the POST payload and returned issue key. | Pending. |
+
+Run the development checks in the order listed in the [plan checklist](PLAN_CHECKLIST.md#phase-10-p1). JiraGuard reads Jira immediately before a compensating write. Jira's separate read and write requests leave an interval in which a concurrent edit can race the revert.
 
 ## Follow-up approval test with testing_2
 
