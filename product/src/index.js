@@ -1510,7 +1510,7 @@ async function approvePending(store2, jira, actionId, decidedBy) {
     }
   } else {
     try {
-      await jira.getIssue(action.issueKey, []);
+      await jira.getIssue(action.issueKey, ["summary"]);
     } catch {
       await store2.finishPending(action.id, "rejected", decidedBy);
       return { ok: false, reason: ISSUE_GONE };
@@ -1715,7 +1715,7 @@ async function createAgent(deps, actor, command) {
     allowedProjects: command.allowedProjects,
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
-    fieldAllowList: [...DEFAULT_POLICY_LIMITS.fieldAllowList],
+    fieldAllowList: command.allowLabels ? ["labels"] : [...DEFAULT_POLICY_LIMITS.fieldAllowList],
     rateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
     maxResults: DEFAULT_POLICY_LIMITS.maxResults,
     injectionMode: DEFAULT_POLICY_LIMITS.injectionMode
@@ -1737,14 +1737,15 @@ async function savePolicy(deps, command) {
   if (!current) {
     return { type: "rejected", reason: MISSING_POLICY, desk: await buildDesk(deps, {}) };
   }
-  if (sameList(current.allowedProjects, command.allowedProjects) && sameList(current.allowedTools, command.allowedTools) && current.writeMode === command.writeMode) {
+  const fieldAllowList = command.allowLabels === void 0 ? [...current.fieldAllowList] : [...current.fieldAllowList.filter((field) => field !== "labels"), ...command.allowLabels ? ["labels"] : []];
+  if (sameList(current.fieldAllowList, fieldAllowList) && sameList(current.allowedProjects, command.allowedProjects) && sameList(current.allowedTools, command.allowedTools) && current.writeMode === command.writeMode) {
     return { type: "desk", desk: await buildDesk(deps, {}) };
   }
   const policy = await deps.store.createPolicy({
     allowedProjects: command.allowedProjects,
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
-    fieldAllowList: [...current.fieldAllowList],
+    fieldAllowList,
     rateLimit: { ...current.rateLimit },
     maxResults: current.maxResults,
     injectionMode: current.injectionMode
@@ -1904,10 +1905,12 @@ function parseFilter(payload) {
 function parsePolicyFields(payload) {
   const projects = stringArray(payload.allowedProjects);
   const tools = stringArray(payload.allowedTools);
-  if (!projects || !tools || !isWriteMode(payload.writeMode)) {
+  if (!projects || !tools || !isWriteMode(payload.writeMode) || payload.allowLabels !== void 0 && typeof payload.allowLabels !== "boolean") {
     return { ok: false, reason: BAD_FORM };
   }
-  return normalizePolicy(projects, tools, payload.writeMode);
+  const normalized = normalizePolicy(projects, tools, payload.writeMode);
+  if (!normalized.ok) return normalized;
+  return { ok: true, fields: { ...normalized.fields, ...typeof payload.allowLabels === "boolean" ? { allowLabels: payload.allowLabels } : {} } };
 }
 function normalizePolicy(projects, tools, writeMode) {
   const allowedProjects = [...new Set(projects)].sort();
@@ -2039,7 +2042,8 @@ function toCard(agent, policy, lastUsedAt) {
       kind: "set",
       allowedProjects: [...policy.allowedProjects],
       allowedTools: [...policy.allowedTools],
-      writeMode: policy.writeMode
+      writeMode: policy.writeMode,
+      allowLabels: policy.fieldAllowList.includes("labels")
     } : { kind: "missing" }
   };
 }
