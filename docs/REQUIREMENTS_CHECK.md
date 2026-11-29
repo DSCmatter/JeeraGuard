@@ -154,7 +154,7 @@ passed.
 - MCP server version reported by the smoke test: `0.3.0`
 - Tested commit: 152a385
 - [Redacted smoke output](evidence/phase8/fresh-site-smoke.txt)
-- [App-page screenshot](evidence/phase8/cropped/fresh-site-app.png)
+- [App-page screenshot](evidence/phase8/fresh-site-app.png)
 
 ## Remaining Phase 8 gates
 
