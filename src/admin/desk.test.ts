@@ -66,7 +66,12 @@ describe("admin desk", () => {
     }
     const denied = await issueActivity(store, "PROJ-1", async () => false);
     assert.ok(denied.error);
-    const allowed = await issueActivity(store, "PROJ-1", async (key) => key === "PROJ-1");
+    const scopedStore = {
+      ...store,
+      async listAudits() { assert.fail("issue panel read the global audit"); },
+      async listAgents() { assert.fail("issue panel read the full agent registry"); },
+    };
+    const allowed = await issueActivity(scopedStore, "PROJ-1", async (key) => key === "PROJ-1");
     assert.equal(allowed.events?.length, 1);
     assert.equal(allowed.events[0].agent, "Inspector");
     assert.equal(allowed.events[0].injectionFlagged, true);

@@ -2,8 +2,11 @@ import { randomBytes } from "node:crypto";
 import { consumeWindow, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
+  isActivityIssueKey,
+  issueActivityEvent,
   type AgentRecord,
   type AuditEvent,
+  type IssueActivityEvent,
   type NewAudit,
   type NewPending,
   type PendingAction,
@@ -29,18 +32,24 @@ export type KeyValue = {
 const AGENTS = "index:agents";
 const POLICIES = "index:policies";
 const RECENT = "index:audit-recent";
+const ISSUE_ACTIVITY_BACKFILLED = "migration:issue-activity:v1";
 // The lease outlasts Forge's 55-second web trigger runtime.
 const LOCK_TTL_MS = 60_000;
 const LOCK_WAIT_MS = 12_000;
 const LOCK_PAUSE_MS = 50;
 
-export function createKvsStore(kv: KeyValue): RecordStore {
+export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActivity(): Promise<void> } {
+  function withAgentLock<T>(id: string, run: () => Promise<T>): Promise<T> {
+    return withLock(kv, `lock:agent:${id}`, run);
+  }
+
   return {
+    withAgentLock,
     async putAgent(agent) {
       await writeAgent(kv, agent);
     },
     async patchAgent(id, patch) {
-      return withLock(kv, `lock:agent:${id}`, async () => {
+      return withAgentLock(id, async () => {
         const found = await readRecord<AgentRecord>(kv, agentKey(id));
         if (!found) {
           return null;
@@ -78,6 +87,7 @@ export function createKvsStore(kv: KeyValue): RecordStore {
     async appendAudit(input) {
       const event = auditFrom(input);
       await kv.set(auditKey(event.id), event);
+      await noteIssueActivity(kv, event);
       await noteRecent(kv, event);
       await noteUse(kv, event);
       return event;
@@ -124,6 +134,23 @@ export function createKvsStore(kv: KeyValue): RecordStore {
         }
       }
       return records;
+    },
+    async recentIssueActivity(issueKey) {
+      return readIssueActivity(kv, issueActivityKey(issueKey));
+    },
+    async backfillIssueActivity() {
+      if (await kv.get(ISSUE_ACTIVITY_BACKFILLED) === true) return;
+      const byIssue = new Map<string, IssueActivityEvent[]>();
+      for (const { value } of await kv.list("audit:")) {
+        const event = asAudit(value);
+        if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
+        const rows = byIssue.get(event.issueKey) ?? [];
+        byIssue.set(event.issueKey, keepRecent(rows, issueActivityEvent(event)));
+      }
+      for (const [issueKey, events] of byIssue) {
+        await mergeIssueActivity(kv, issueKey, events);
+      }
+      await kv.set(ISSUE_ACTIVITY_BACKFILLED, true);
     },
     async lastUse(agentId) {
       const value = await kv.get(useKey(agentId));
@@ -220,6 +247,28 @@ function policyKey(id: string): string {
 
 function auditKey(id: string): string {
   return `audit:${id}`;
+}
+
+function issueActivityKey(issueKey: string): string {
+  return `index:issue-activity:${issueKey}`;
+}
+
+async function readIssueActivity(kv: KeyValue, key: string): Promise<IssueActivityEvent[]> {
+  return (await readRecord<IssueActivityEvent[]>(kv, key)) ?? [];
+}
+
+async function noteIssueActivity(kv: KeyValue, event: AuditEvent): Promise<void> {
+  if (isActivityIssueKey(event.issueKey) && event.agentId !== "unknown") {
+    await mergeIssueActivity(kv, event.issueKey, [issueActivityEvent(event)]);
+  }
+}
+
+async function mergeIssueActivity(kv: KeyValue, issueKey: string, events: IssueActivityEvent[]): Promise<void> {
+  const key = issueActivityKey(issueKey);
+  await withLock(kv, `lock:${key}`, async () => {
+    const previous = await readIssueActivity(kv, key);
+    await kv.set(key, events.reduce<IssueActivityEvent[]>(keepRecent, previous));
+  });
 }
 
 function useKey(agentId: string): string {

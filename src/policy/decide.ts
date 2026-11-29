@@ -66,6 +66,17 @@ export function decide(policy: PolicyRecord, request: DecisionRequest): Decision
   if (!isWriteTool(request.tool)) {
     return { kind: "allow" };
   }
+  if (policy.writeMode !== "deny" && request.tool === "jira_update_fields") {
+    const allowed = policy.fieldAllowList;
+    const blocked = Object.keys(request.fields ?? {}).find((field) => !allowed.includes(field));
+    if (blocked !== undefined) {
+      return {
+        kind: "deny",
+        reason: "field",
+        agentMessage: `Denied: field '${blocked}' is not editable by this agent. Editable fields: ${allowed.join(", ") || "none"}.`,
+      };
+    }
+  }
   return writeDecision(policy.writeMode, request);
 }
 

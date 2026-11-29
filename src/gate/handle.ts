@@ -516,20 +516,7 @@ function readPolicyTarget(tool: ToolName, args: unknown): PolicyTarget {
   }
 }
 
-function toDecision(target: PolicyTarget): DecisionRequest {
-  return {
-    tool: target.tool,
-    issueKey: target.issueKey,
-    project: target.project,
-    body: target.body,
-    fields: target.fields,
-    transitionId: target.transitionId,
-    toStatus: target.toStatus,
-    accountId: target.accountId,
-  };
-}
-
-function targetOf(call: ToolCall): PolicyTarget {
+export function targetOf(call: ToolCall): PolicyTarget {
   switch (call.tool) {
     case "guard_whoami":
     case "jira_search_issues":
@@ -798,7 +785,7 @@ async function handleCall(
   const name = typeof params.name === "string" ? params.name : "";
   const args = params.arguments === undefined ? {} : params.arguments;
   const parsed = isToolName(name) ? TOOLS[name].parse(args) : null;
-  const request = parsed ? toDecision(parsed.ok ? targetOf(parsed.call) : parsed.target) : looseRequest(name, args);
+  const request = parsed ? (parsed.ok ? targetOf(parsed.call) : parsed.target) : looseRequest(name, args);
   const access = await resolveCallPolicy(deps.store, token);
   if (access.kind === "deny" && access.reason === "auth") {
     await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
@@ -821,13 +808,6 @@ async function handleCall(
   if (!parsed.ok) {
     await keepAudit(deps.store, row(request, agent.id, "denied", "schema", id, false));
     return toolResult(id, envelope("error", {}, parsed.message), true);
-  }
-  if (parsed.call.tool === "jira_update_fields") {
-    const blocked = blockedField(parsed.call.fields, policy.fieldAllowList);
-    if (blocked) {
-      await keepAudit(deps.store, row(request, agent.id, "denied", "field", id, false));
-      return toolResult(id, envelope("denied", {}, fieldDenial(blocked, policy.fieldAllowList)), true);
-    }
   }
   const write = isWriteTool(parsed.call.tool);
   const kind = write ? "writes" : "reads";
@@ -1061,20 +1041,6 @@ function pageJson(page: SearchPage): Json {
     total: page.total,
     nextStartAt: page.nextStartAt,
   };
-}
-
-function blockedField(fields: Record<string, Json>, allowed: readonly string[]): string | null {
-  for (const name of Object.keys(fields)) {
-    if (!allowed.includes(name)) {
-      return name;
-    }
-  }
-  return null;
-}
-
-function fieldDenial(field: string, allowed: readonly string[]): string {
-  const listed = allowed.length === 0 ? "none" : allowed.join(", ");
-  return `Denied: field '${field}' is not editable by this agent. Editable fields: ${listed}.`;
 }
 
 function projectKey(issueKey: string): string | null {

@@ -88,7 +88,7 @@ See [MCP tests](../src/gate/handle.test.ts), [admin tests](../src/admin/desk.tes
 
 - [x] Persist a pending action and show its ID and diff before any Jira write.
 - [x] Render the admin queue with agent, target, and diff.
-- [x] Apply an approved action once and record the result. Rejecting leaves Jira unchanged.
+- [x] Recheck the active agent and current policy on approval. Apply an authorized action once and record the result. Rejecting leaves Jira unchanged.
 - [x] Refuse a missing issue or a before-state conflict before writing.
 - [x] Return the specified held-for-approval instructions.
 - [ ] Completion. The live transition was held then applied, and explicit rejection left Jira unchanged. Capture the transition's exact audit pair and the rejected row in the admin UI.
@@ -157,7 +157,7 @@ Revert uses Jira's read and update endpoints. A human edit between those request
 
 ### P1-4. Issue panel
 
-- [x] Declare a Jira issue panel backed by issue-scoped audit queries and Jira-user access checks. The panel shows the latest 50 matching agent events.
+- [x] Declare a Jira issue panel backed by a bounded per-issue index and Jira-user access checks. New events are indexed as they arrive. Existing events appear after the scheduled backfill runs.
 - [ ] On development, open two issues and verify each panel lists only that issue's events.
 
 ### P1-5. Injection modes

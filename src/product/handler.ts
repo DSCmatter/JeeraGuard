@@ -135,6 +135,10 @@ export const issueActivityResolver = makeResolver({
   },
 });
 
+export async function backfillIssueActivity(): Promise<void> {
+  await store.backfillIssueActivity();
+}
+
 async function callerIsAdmin(): Promise<boolean> {
   try {
     const response = await asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, {

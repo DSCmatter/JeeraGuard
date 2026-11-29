@@ -21,6 +21,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var handler_exports = {};
 __export(handler_exports, {
   adminResolver: () => adminResolver,
+  backfillIssueActivity: () => backfillIssueActivity,
   issueActivityResolver: () => issueActivityResolver,
   mcpHandler: () => mcpHandler
 });
@@ -95,6 +96,13 @@ var INJECTION_CODES = ["ignore_instructions", "tool_request", "exfiltrate", "rea
 function injectionCodesFrom(values) {
   const present = new Set(values);
   return INJECTION_CODES.filter((code) => present.has(code));
+}
+function issueActivityEvent(event) {
+  const { id, ts, agentId, tool, outcome, injectionFlagged } = event;
+  return { id, ts, agentId, tool: tool.slice(0, 128), outcome, injectionFlagged };
+}
+function isActivityIssueKey(value) {
+  return typeof value === "string" && value.length <= 255 && /^[A-Z][A-Z0-9_]+-\d+$/.test(value);
 }
 
 // src/guard/untrusted.ts
@@ -375,6 +383,17 @@ function decide(policy, request) {
   }
   if (!isWriteTool(request.tool)) {
     return { kind: "allow" };
+  }
+  if (policy.writeMode !== "deny" && request.tool === "jira_update_fields") {
+    const allowed = policy.fieldAllowList;
+    const blocked = Object.keys(request.fields ?? {}).find((field) => !allowed.includes(field));
+    if (blocked !== void 0) {
+      return {
+        kind: "deny",
+        reason: "field",
+        agentMessage: `Denied: field '${blocked}' is not editable by this agent. Editable fields: ${allowed.join(", ") || "none"}.`
+      };
+    }
   }
   return writeDecision(policy.writeMode, request);
 }
@@ -842,18 +861,6 @@ function readPolicyTarget(tool, args) {
     }
   }
 }
-function toDecision(target) {
-  return {
-    tool: target.tool,
-    issueKey: target.issueKey,
-    project: target.project,
-    body: target.body,
-    fields: target.fields,
-    transitionId: target.transitionId,
-    toStatus: target.toStatus,
-    accountId: target.accountId
-  };
-}
 function targetOf(call) {
   switch (call.tool) {
     case "guard_whoami":
@@ -1069,7 +1076,7 @@ async function handleCall(message, token, id, deps) {
   const name = typeof params.name === "string" ? params.name : "";
   const args = params.arguments === void 0 ? {} : params.arguments;
   const parsed = isToolName(name) ? TOOLS[name].parse(args) : null;
-  const request = parsed ? toDecision(parsed.ok ? targetOf(parsed.call) : parsed.target) : looseRequest(name, args);
+  const request = parsed ? parsed.ok ? targetOf(parsed.call) : parsed.target : looseRequest(name, args);
   const access = await resolveCallPolicy(deps.store, token);
   if (access.kind === "deny" && access.reason === "auth") {
     await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
@@ -1092,13 +1099,6 @@ async function handleCall(message, token, id, deps) {
   if (!parsed.ok) {
     await keepAudit(deps.store, row(request, agent.id, "denied", "schema", id, false));
     return toolResult(id, envelope("error", {}, parsed.message), true);
-  }
-  if (parsed.call.tool === "jira_update_fields") {
-    const blocked = blockedField(parsed.call.fields, policy.fieldAllowList);
-    if (blocked) {
-      await keepAudit(deps.store, row(request, agent.id, "denied", "field", id, false));
-      return toolResult(id, envelope("denied", {}, fieldDenial(blocked, policy.fieldAllowList)), true);
-    }
   }
   const write = isWriteTool(parsed.call.tool);
   const kind = write ? "writes" : "reads";
@@ -1316,18 +1316,6 @@ function pageJson(page) {
     total: page.total,
     nextStartAt: page.nextStartAt
   };
-}
-function blockedField(fields, allowed) {
-  for (const name of Object.keys(fields)) {
-    if (!allowed.includes(name)) {
-      return name;
-    }
-  }
-  return null;
-}
-function fieldDenial(field, allowed) {
-  const listed = allowed.length === 0 ? "none" : allowed.join(", ");
-  return `Denied: field '${field}' is not editable by this agent. Editable fields: ${listed}.`;
 }
 function projectKey(issueKey) {
   const match = /^([A-Z][A-Z0-9_]+)-\d+$/.exec(issueKey);
@@ -1598,26 +1586,26 @@ async function listApprovalQueue(store2) {
   return rows;
 }
 async function approvePending(store2, jira, actionId, decidedBy) {
-  const action = await store2.claimPending(actionId);
-  if (!action) {
+  const pending = await store2.getPending(actionId);
+  if (pending?.status !== "pending") {
     return { ok: false, reason: NOT_WAITING };
   }
+  return store2.withAgentLock(pending.agentId, async () => {
+    const action = await store2.claimPending(actionId);
+    return action ? approveClaimed(store2, jira, action, decidedBy) : { ok: false, reason: NOT_WAITING };
+  });
+}
+async function approveClaimed(store2, jira, action, decidedBy) {
   const call = callFrom(action);
   const agent = await store2.getAgent(action.agentId);
   const policy = agent ? await store2.getPolicy(agent.policy_id) : null;
-  if (!call || !agent || !policy) {
-    await store2.finishPending(action.id, "rejected", decidedBy);
-    return { ok: false, reason: NOT_WAITING };
-  }
   const storedBefore = snapshot(action.args.before);
-  if (call.tool === "jira_create_issue") {
-    const decision = decide(policy, { tool: call.tool, project: call.project });
-    if (agent.status !== "active" || decision.kind === "deny") {
-      await store2.finishPending(action.id, "rejected", decidedBy);
-      await store2.appendAudit(audit(action, "rejected", "policy_changed", null, null));
-      return { ok: false, reason: "The agent policy no longer permits creating this issue." };
-    }
-  } else if (storedBefore) {
+  if (!call || agent?.status !== "active" || !policy || decide(policy, targetOf(call)).kind === "deny") {
+    await store2.finishPending(action.id, "rejected", decidedBy);
+    await store2.appendAudit(audit(action, "rejected", "policy_changed", storedBefore, null));
+    return { ok: false, reason: "The agent's current policy no longer permits this write." };
+  }
+  if (storedBefore) {
     let current;
     try {
       current = await readBefore(jira, call);
@@ -1629,11 +1617,8 @@ async function approvePending(store2, jira, actionId, decidedBy) {
       await store2.finishPending(action.id, "rejected", decidedBy);
       return { ok: false, reason: ISSUE_CHANGED };
     }
-  } else {
+  } else if ("issueKey" in call) {
     try {
-      if (!("issueKey" in call)) {
-        return { ok: false, reason: NOT_WAITING };
-      }
       await jira.getIssue(call.issueKey, ["summary"]);
     } catch {
       await store2.finishPending(action.id, "rejected", decidedBy);
@@ -2395,14 +2380,15 @@ function toAuditCard(event, agentName, revertedIds) {
 
 // src/admin/issue-activity.ts
 async function issueActivity(store2, issueKey, mayView) {
-  if (typeof issueKey !== "string" || !/^[A-Z][A-Z0-9_]+-\d+$/.test(issueKey) || !await mayView(issueKey)) {
+  if (!isActivityIssueKey(issueKey) || !await mayView(issueKey)) {
     return { error: "JiraGuard could not load activity for this issue." };
   }
-  const events = await store2.listAudits({ issueKey });
-  const agents = await store2.listAgents();
-  const names = new Map(agents.map((agent) => [agent.id, agent.name]));
+  const events = await store2.recentIssueActivity(issueKey);
+  const ids = new Set(events.map((event) => event.agentId));
+  const agents = await Promise.all([...ids].map((id) => store2.getAgent(id)));
+  const names = new Map(agents.flatMap((agent) => agent ? [[agent.id, agent.name]] : []));
   return {
-    events: events.filter((event) => names.has(event.agentId)).sort((left, right) => right.ts.localeCompare(left.ts)).slice(0, RECENT_AUDIT_LIMIT).map(({ id, ts, agentId, tool, outcome, injectionFlagged }) => ({
+    events: events.filter((event) => names.has(event.agentId)).map(({ id, ts, agentId, tool, outcome, injectionFlagged }) => ({
       id,
       ts,
       agent: names.get(agentId),
@@ -2631,16 +2617,21 @@ var import_node_crypto2 = require("crypto");
 var AGENTS = "index:agents";
 var POLICIES = "index:policies";
 var RECENT = "index:audit-recent";
+var ISSUE_ACTIVITY_BACKFILLED = "migration:issue-activity:v1";
 var LOCK_TTL_MS = 6e4;
 var LOCK_WAIT_MS = 12e3;
 var LOCK_PAUSE_MS = 50;
 function createKvsStore(kv) {
+  function withAgentLock(id, run) {
+    return withLock(kv, `lock:agent:${id}`, run);
+  }
   return {
+    withAgentLock,
     async putAgent(agent) {
       await writeAgent(kv, agent);
     },
     async patchAgent(id, patch) {
-      return withLock(kv, `lock:agent:${id}`, async () => {
+      return withAgentLock(id, async () => {
         const found = await readRecord(kv, agentKey(id));
         if (!found) {
           return null;
@@ -2678,6 +2669,7 @@ function createKvsStore(kv) {
     async appendAudit(input) {
       const event = auditFrom(input);
       await kv.set(auditKey(event.id), event);
+      await noteIssueActivity(kv, event);
       await noteRecent(kv, event);
       await noteUse(kv, event);
       return event;
@@ -2724,6 +2716,23 @@ function createKvsStore(kv) {
         }
       }
       return records;
+    },
+    async recentIssueActivity(issueKey) {
+      return readIssueActivity(kv, issueActivityKey(issueKey));
+    },
+    async backfillIssueActivity() {
+      if (await kv.get(ISSUE_ACTIVITY_BACKFILLED) === true) return;
+      const byIssue = /* @__PURE__ */ new Map();
+      for (const { value } of await kv.list("audit:")) {
+        const event = asAudit(value);
+        if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
+        const rows = byIssue.get(event.issueKey) ?? [];
+        byIssue.set(event.issueKey, keepRecent(rows, issueActivityEvent(event)));
+      }
+      for (const [issueKey, events] of byIssue) {
+        await mergeIssueActivity(kv, issueKey, events);
+      }
+      await kv.set(ISSUE_ACTIVITY_BACKFILLED, true);
     },
     async lastUse(agentId) {
       const value = await kv.get(useKey(agentId));
@@ -2814,6 +2823,24 @@ function policyKey(id) {
 }
 function auditKey(id) {
   return `audit:${id}`;
+}
+function issueActivityKey(issueKey) {
+  return `index:issue-activity:${issueKey}`;
+}
+async function readIssueActivity(kv, key) {
+  return await readRecord(kv, key) ?? [];
+}
+async function noteIssueActivity(kv, event) {
+  if (isActivityIssueKey(event.issueKey) && event.agentId !== "unknown") {
+    await mergeIssueActivity(kv, event.issueKey, [issueActivityEvent(event)]);
+  }
+}
+async function mergeIssueActivity(kv, issueKey, events) {
+  const key = issueActivityKey(issueKey);
+  await withLock(kv, `lock:${key}`, async () => {
+    const previous = await readIssueActivity(kv, key);
+    await kv.set(key, events.reduce(keepRecent, previous));
+  });
 }
 function useKey(agentId) {
   return `use:${agentId}`;
@@ -3071,6 +3098,9 @@ var issueActivityResolver = (0, import_resolver.makeResolver)({
     });
   }
 });
+async function backfillIssueActivity() {
+  await store.backfillIssueActivity();
+}
 async function callerIsAdmin() {
   try {
     const response = await (0, import_api.asUser)().requestJira(import_api.route`/rest/api/3/mypermissions?permissions=ADMINISTER`, {
@@ -3137,6 +3167,7 @@ async function requestJira(path, init) {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   adminResolver,
+  backfillIssueActivity,
   issueActivityResolver,
   mcpHandler
 });

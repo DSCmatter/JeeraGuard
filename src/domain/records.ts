@@ -97,6 +97,17 @@ export type AuditEvent = {
   requestId: string;
 };
 
+export type IssueActivityEvent = Pick<AuditEvent, "id" | "ts" | "agentId" | "tool" | "outcome" | "injectionFlagged">;
+
+export function issueActivityEvent(event: AuditEvent): IssueActivityEvent {
+  const { id, ts, agentId, tool, outcome, injectionFlagged } = event;
+  return { id, ts, agentId, tool: tool.slice(0, 128), outcome, injectionFlagged };
+}
+
+export function isActivityIssueKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 255 && /^[A-Z][A-Z0-9_]+-\d+$/.test(value);
+}
+
 export type FieldDiff = {
   field: string;
   before: Json;

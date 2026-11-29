@@ -1,5 +1,5 @@
 import type { Json, PendingAction } from "../domain/records.ts";
-import { completedWriteAfter, executeAllowed, executedIssueKey, readBefore, type JiraWork, type ToolCall } from "../gate/handle.ts";
+import { completedWriteAfter, executeAllowed, executedIssueKey, readBefore, targetOf, type JiraWork, type ToolCall } from "../gate/handle.ts";
 import { decide } from "../policy/decide.ts";
 import type { RecordStore } from "../storage/memory.ts";
 
@@ -48,26 +48,32 @@ export async function approvePending(
   actionId: string,
   decidedBy: string,
 ): Promise<DecisionResult> {
-  const action = await store.claimPending(actionId);
-  if (!action) {
+  const pending = await store.getPending(actionId);
+  if (pending?.status !== "pending") {
     return { ok: false, reason: NOT_WAITING };
   }
+  return store.withAgentLock(pending.agentId, async () => {
+    const action = await store.claimPending(actionId);
+    return action ? approveClaimed(store, jira, action, decidedBy) : { ok: false, reason: NOT_WAITING };
+  });
+}
+
+async function approveClaimed(
+  store: RecordStore,
+  jira: JiraWork,
+  action: PendingAction,
+  decidedBy: string,
+): Promise<DecisionResult> {
   const call = callFrom(action);
   const agent = await store.getAgent(action.agentId);
   const policy = agent ? await store.getPolicy(agent.policy_id) : null;
-  if (!call || !agent || !policy) {
-    await store.finishPending(action.id, "rejected", decidedBy);
-    return { ok: false, reason: NOT_WAITING };
-  }
   const storedBefore = snapshot(action.args.before);
-  if (call.tool === "jira_create_issue") {
-    const decision = decide(policy, { tool: call.tool, project: call.project });
-    if (agent.status !== "active" || decision.kind === "deny") {
-      await store.finishPending(action.id, "rejected", decidedBy);
-      await store.appendAudit(audit(action, "rejected", "policy_changed", null, null));
-      return { ok: false, reason: "The agent policy no longer permits creating this issue." };
-    }
-  } else if (storedBefore) {
+  if (!call || agent?.status !== "active" || !policy || decide(policy, targetOf(call)).kind === "deny") {
+    await store.finishPending(action.id, "rejected", decidedBy);
+    await store.appendAudit(audit(action, "rejected", "policy_changed", storedBefore, null));
+    return { ok: false, reason: "The agent's current policy no longer permits this write." };
+  }
+  if (storedBefore) {
     let current: Record<string, Json> | null;
     try {
       current = await readBefore(jira, call);
@@ -79,11 +85,8 @@ export async function approvePending(
       await store.finishPending(action.id, "rejected", decidedBy);
       return { ok: false, reason: ISSUE_CHANGED };
     }
-  } else {
+  } else if ("issueKey" in call) {
     try {
-      if (!("issueKey" in call)) {
-        return { ok: false, reason: NOT_WAITING };
-      }
       await jira.getIssue(call.issueKey, ["summary"]);
     } catch {
       await store.finishPending(action.id, "rejected", decidedBy);

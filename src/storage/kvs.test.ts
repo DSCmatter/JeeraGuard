@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createKvsStore, type KeyValue } from "./kvs.ts";
+import { RECENT_AUDIT_LIMIT } from "./memory.ts";
 
 function memoryKv(values = new Map<string, unknown>()): KeyValue {
   const locks = new Map<string, { owner: string; expires: number }>();
@@ -43,6 +44,51 @@ function memoryKv(values = new Map<string, unknown>()): KeyValue {
 }
 
 describe("kvs store", () => {
+  it("loads a bounded issue index and backfills old audit rows only once", async () => {
+    const kv = memoryKv();
+    let scans = 0;
+    const store = createKvsStore({
+      ...kv,
+      async list(prefix) {
+        scans += 1;
+        return kv.list(prefix);
+      },
+    });
+    const old = {
+      id: "evt_old",
+      ts: "2026-11-10T00:00:00.000Z",
+      agentId: "agt_1",
+      tool: "jira_get_issue",
+      issueKey: "SPIKE-1",
+      project: "SPIKE",
+      outcome: "allowed" as const,
+      reason: null,
+      before: null,
+      after: null,
+      injectionFlagged: false,
+      requestId: "old",
+    };
+    await kv.set("audit:evt_old", old);
+    const latest = await store.appendAudit({ ...old, ts: "2026-11-30T00:00:00.000Z", requestId: "new" });
+    for (let i = 0; i <= RECENT_AUDIT_LIMIT; i += 1) {
+      await store.appendAudit({
+        ...old, issueKey: "SPIKE-2", ts: new Date(Date.UTC(2026, 10, 30, 0, i)).toISOString(), requestId: `other-${i}`,
+      });
+    }
+    assert.deepEqual((await store.recentIssueActivity("SPIKE-1")).map((event) => event.id), [latest.id]);
+    assert.equal(scans, 0);
+    await store.backfillIssueActivity();
+    await store.backfillIssueActivity();
+    assert.equal(scans, 1);
+    const activity = await store.recentIssueActivity("SPIKE-1");
+    assert.deepEqual(activity.map((event) => event.id), [latest.id, old.id]);
+    assert.equal(Object.hasOwn(activity[0], "after"), false);
+    const busyIssue = await store.recentIssueActivity("SPIKE-2");
+    assert.equal(busyIssue.length, RECENT_AUDIT_LIMIT);
+    assert.ok(busyIssue[0].ts > busyIssue.at(-1)!.ts);
+    assert.equal(scans, 1);
+  });
+
   it("resolves an agent by token hash", async () => {
     const store = createKvsStore(memoryKv());
     const policy = await store.createPolicy({

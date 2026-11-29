@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { revokeAgent } from "../auth/token.ts";
 import { handleMcp, seedProofAgent, type JiraWork } from "../gate/handle.ts";
 import { createMemoryStore } from "../storage/memory.ts";
 import { approvePending, listApprovalQueue, rejectPending } from "./queue.ts";
@@ -18,6 +19,50 @@ function call(token: string, id: number, args: Record<string, unknown>, name = "
 }
 
 describe("approval queue", () => {
+  for (const change of ["revoked", "tool", "project", "field", "write mode"] as const) {
+    it(`rejects a held field update after ${change} access changes`, async () => {
+      const { store, jira } = await heldTransition();
+      const settings = {
+        allowedTools: ["jira_update_fields"],
+        allowedProjects: ["ALPHA"],
+        writeMode: "approve" as const,
+        fieldAllowList: ["labels"],
+        rateLimit: { reads: 10, writes: 10, windowSeconds: 60 },
+        maxResults: 10,
+        injectionMode: "annotate" as const,
+      };
+      const policy = await store.createPolicy(settings);
+      const agent = (await store.listAgents())[0];
+      assert.ok(agent);
+      await store.patchAgent(agent.id, { policy_id: policy.id });
+      const action = await store.createPending({
+        agentId: agent.id, tool: "jira_update_fields", issueKey: "ALPHA-1",
+        args: { fields: { labels: ["next"] }, before: { labels: [] } },
+        diff: [{ field: "labels", before: [], after: ["next"] }],
+      });
+      if (change === "revoked") {
+        await revokeAgent(store, agent.id);
+      } else {
+        const next = await store.createPolicy({
+          ...settings,
+          allowedTools: change === "tool" ? [] : policy.allowedTools,
+          allowedProjects: change === "project" ? ["BETA"] : policy.allowedProjects,
+          fieldAllowList: change === "field" ? [] : policy.fieldAllowList,
+          writeMode: change === "write mode" ? "deny" : policy.writeMode,
+        });
+        await store.patchAgent(agent.id, { policy_id: next.id });
+      }
+      jira.getIssue = async () => assert.fail("read Jira for an unauthorized approval");
+      jira.updateFields = async () => assert.fail("wrote to Jira for an unauthorized approval");
+      const result = await approvePending(store, jira, action.id, "admin");
+      assert.deepEqual(result, { ok: false, reason: "The agent's current policy no longer permits this write." });
+      assert.equal((await store.getPending(action.id))?.status, "rejected");
+      const [event] = await store.listAudits({ outcome: "rejected" });
+      assert.equal(event?.requestId, action.id);
+      assert.equal(event?.reason, "policy_changed");
+    });
+  }
+
   it("holds a transition until approve, then runs it once", async () => {
     const store = createMemoryStore();
     const { token } = await seedProofAgent(store, {
