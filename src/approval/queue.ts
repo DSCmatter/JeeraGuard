@@ -1,5 +1,5 @@
 import type { Json, PendingAction } from "../domain/records.ts";
-import { completedWriteAfter, executeAllowed, executedIssueKey, readBefore, targetOf, type JiraWork, type ToolCall } from "../gate/handle.ts";
+import { completedWriteAfter, executeAllowed, executedIssueKey, readBefore, targetOf, type IssueTypeRef, type JiraWork, type ToolCall } from "../gate/handle.ts";
 import { decide } from "../policy/decide.ts";
 import type { RecordStore } from "../storage/memory.ts";
 
@@ -104,12 +104,16 @@ async function approveClaimed(
     await store.appendAudit(audit(action, "uncertain", "uncertain", storedBefore, afterFrom(action)));
     return { ok: false, reason: "The write did not finish. Jira may already have changed." };
   }
-  const finished = await store.finishPending(action.id, "approved", decidedBy);
-  if (!finished) {
-    return { ok: false, reason: NOT_WAITING };
+  const completion = audit(action, "approved", null, storedBefore, after, createdKey);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      if (await store.completeApproval(action.id, decidedBy, completion)) return { ok: true };
+      break;
+    } catch {
+      console.error("Approval completion storage failed", action.id);
+    }
   }
-  await store.appendAudit(audit(action, "approved", null, storedBefore, after, createdKey));
-  return { ok: true };
+  return { ok: false, reason: "Jira applied this write, but JiraGuard could not confirm the completion audit. Check Jira and the audit log." };
 }
 
 export async function rejectPending(
@@ -132,8 +136,9 @@ export async function rejectPending(
 function callFrom(action: PendingAction): ToolCall | null {
   const args = action.args;
   if (action.tool === "jira_create_issue") {
-    const { project, issueType, summary, description } = args;
-    if (typeof project === "string" && typeof issueType === "string" && typeof summary === "string" &&
+    const { project, summary, description } = args;
+    const issueType = storedIssueType(args.issueType);
+    if (typeof project === "string" && issueType && typeof summary === "string" &&
         (description === undefined || typeof description === "string")) {
       return { tool: action.tool, project, issueType, summary, description };
     }
@@ -168,6 +173,14 @@ function callFrom(action: PendingAction): ToolCall | null {
     default:
       return null;
   }
+}
+
+function storedIssueType(value: Json | undefined): IssueTypeRef | null {
+  if (typeof value === "string") return /^\d+$/.test(value) ? { id: value } : { name: value };
+  const ref = snapshot(value);
+  if (typeof ref?.name === "string" && ref.id === undefined) return { name: ref.name };
+  if (typeof ref?.id === "string" && ref.name === undefined && /^\d+$/.test(ref.id)) return { id: ref.id };
+  return null;
 }
 
 function snapshot(value: Json | undefined): Record<string, Json> | null {

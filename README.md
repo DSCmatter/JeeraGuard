@@ -260,11 +260,11 @@ Treat agent tokens as secrets. Do not commit them. Rotate a token after testing 
 
 ## Phase 10
 
-Open Audit and choose **View change** to inspect a write. **Revert** compares the current Jira values with the recorded values before applying the stored previous values. For filtered JSON or CSV, apply the filters before selecting an export.
+Open Audit and choose **View change** to inspect a write. Select **Open in Jira** to check the current issue before deciding whether to restore a previous value manually. For filtered JSON or CSV, apply the filters before selecting an export.
 
 The agent policy adds **Injection mode**. Annotate is the default. Redact replaces flagged spans. Block withholds flagged fields. The admin page shows recent throttling after a refresh. Open **JiraGuard activity** on an issue to see its recent agent events.
 
-Grant `jira_create_issue` only to agents that need it. It takes a project key, issue type name or ID, summary, and optional description. The agent's project scope and write mode apply.
+Grant `jira_create_issue` only to agents that need it. Send the project key, summary, and either `issueType` for a name or `issueTypeId` for an ID. Description is optional. The agent's project scope and write mode apply.
 
 Injection detection is a set of matchers, not a guarantee. Jira records the write as the app, so use the JiraGuard audit log to see which agent acted.
 

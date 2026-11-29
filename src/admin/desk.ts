@@ -1,12 +1,12 @@
 import { approvePending, listApprovalQueue, rejectPending, type QueueRow } from "../approval/queue.ts";
 import { registerAgent, revokeAgent } from "../auth/token.ts";
-import { canRevert, revertAudit } from "./revert.ts";
 import { serializeAudit, type AuditFormat } from "./audit-export.ts";
 import {
   AUDIT_OUTCOMES,
   DEFAULT_POLICY_LIMITS,
   INJECTION_MODES,
   WRITE_MODES,
+  isActivityIssueKey,
   isProjectKey,
   type AgentRecord,
   type AuditEvent,
@@ -71,7 +71,7 @@ export type AuditCard = {
   injectionCodes: InjectionCode[];
   reasonText: string;
   requestId: string;
-  canRevert: boolean;
+  issuePath: string | null;
 };
 
 export type AuditFilter = {
@@ -119,7 +119,6 @@ export type AdminCommand =
     }
   | { type: "revoke"; agentId: string }
   | { type: "decide"; actionId: string; verdict: "approve" | "reject" }
-  | { type: "revert"; auditId: string }
   | { type: "filterAudit"; filter: AuditFilter }
   | { type: "exportAudit"; filter: AuditFilter; format: AuditFormat };
 
@@ -181,7 +180,6 @@ export async function handleAdmin(deps: AdminDeps, payload: unknown): Promise<Ad
     case "createAgent":
     case "savePolicy":
     case "revoke":
-    case "revert":
     case "decide": {
       if (deps.actor === null) {
         return { type: "rejected", reason: SIGN_IN, desk: await buildDesk(deps, {}) };
@@ -209,11 +207,6 @@ async function runWrite(
       return revoke(deps, command.agentId);
     case "decide":
       return decide(deps, actor, command);
-    case "revert": {
-      const result = await revertAudit(deps.store, deps.jira, command.auditId, actor);
-      const desk = await buildDesk(deps, {});
-      return result.ok ? { type: "desk", desk } : { type: "rejected", reason: result.reason, desk };
-    }
     default: {
       const unreachable: never = command;
       return unreachable;
@@ -345,10 +338,6 @@ function parseCommand(payload: unknown): Parsed {
       return parseRevoke(payload);
     case "decide":
       return parseDecide(payload);
-    case "revert":
-      return typeof payload.auditId === "string" && /^evt_[a-f0-9]+$/.test(payload.auditId)
-        ? { ok: true, command: { type: "revert", auditId: payload.auditId } }
-        : { ok: false, reason: BAD_ACTION };
     case "filterAudit":
       return parseFilter(payload);
     case "exportAudit": {
@@ -585,7 +574,6 @@ async function buildDesk(deps: AdminDeps, filter: AuditFilter): Promise<DeskSnap
   const approvals = await listApprovalQueue(deps.store);
   const recent = await deps.store.recentAudits();
   const events = recent.filter((event) => auditMatches(event, toQuery(filter)));
-  const revertedIds = new Set(recent.filter((event) => event.outcome === "reverted").map((event) => event.requestId));
   const policyById = new Map(policies.map((policy) => [policy.id, policy]));
   const nameById = new Map(agents.map((agent) => [agent.id, agent.name]));
   const throttled = new Set(recent.filter((event) => event.reason === RATE_LIMIT_REASON).map((event) => event.agentId));
@@ -605,7 +593,7 @@ async function buildDesk(deps: AdminDeps, filter: AuditFilter): Promise<DeskSnap
     approvals,
     rateLimitedAgents: [...throttled].map((id) => nameById.get(id) ?? id),
     audit: {
-      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown", revertedIds)),
+      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown")),
       empty: events.length > 0 ? "rows" : filterIsSet(filter) ? "no-match" : "setup",
     },
   };
@@ -663,7 +651,7 @@ function auditReasonText(reason: string | null, codes: readonly InjectionCode[])
   return reason || injection;
 }
 
-function toAuditCard(event: AuditEvent, agentName: string, revertedIds: ReadonlySet<string>): AuditCard {
+function toAuditCard(event: AuditEvent, agentName: string): AuditCard {
   return {
     id: event.id,
     ts: event.ts,
@@ -680,6 +668,6 @@ function toAuditCard(event: AuditEvent, agentName: string, revertedIds: Readonly
     injectionCodes: event.injectionCodes,
     reasonText: auditReasonText(event.reason, event.injectionCodes),
     requestId: event.requestId,
-    canRevert: !revertedIds.has(event.id) && canRevert(event),
+    issuePath: isActivityIssueKey(event.issueKey) ? `/browse/${event.issueKey}` : null,
   };
 }

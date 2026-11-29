@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { invoke } from "@forge/bridge";
+import { invoke, router } from "@forge/bridge";
 
 const SETUP_HINT = "Create an agent, then connect a client.";
 const NO_MATCH_HINT = "No events match this filter.";
@@ -535,13 +535,13 @@ export default function App() {
                                 <details>
                                   <summary>View change</summary>
                                   <pre>{JSON.stringify({ before: event.before, after: event.after }, null, 2)}</pre>
+                                  {event.issuePath ? (
+                                    <button type="button" className="button button-subtle"
+                                      onClick={() => void router.open(event.issuePath).catch(() => setNotice("Could not open the Jira issue."))}>
+                                      Open in Jira
+                                    </button>
+                                  ) : null}
                                 </details>
-                              ) : null}
-                              {event.canRevert ? (
-                                <button type="button" className="button button-subtle" disabled={locked}
-                                  onClick={() => void run({ type: "revert", auditId: event.id })}>
-                                  Revert
-                                </button>
                               ) : null}
                             </td>
                           </tr>

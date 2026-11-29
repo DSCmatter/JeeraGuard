@@ -19,6 +19,11 @@ const store = createKvsStore({
   async set(key, value) {
     await kvs.set(key, value);
   },
+  async setAtomically(entries) {
+    const transaction = kvs.transact();
+    for (const { key, value } of entries) transaction.set(key, value);
+    await transaction.execute();
+  },
   async create(key, value) {
     try {
       await kvs.set(key, value, { keyPolicy: "FAIL_IF_EXISTS" });

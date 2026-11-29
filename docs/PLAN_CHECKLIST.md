@@ -44,7 +44,7 @@ See the [submission draft](SUBMISSION.md) and [requirements check](REQUIREMENTS_
 ## Phase 1. Storage and domain types
 
 - [ ] Add the four records and the planned Forge entity indexes. The four records use KVS and memory. The manifest declares a custom entity for locks only.
-- [x] Implement the record operations used by P0. Audit writes append entries. Phase 10 adds keyed audit lookup for Revert.
+- [x] Implement the record operations used by P0. Audit writes append entries.
 - [x] Generate tokens, resolve stored hashes, and revoke agents.
 - [x] Wire `npm test` and exercise token hashing and revocation.
 - [x] Completion. The local record round trips and hash-only storage assertions pass. The custom indexes remain an open item above.
@@ -139,11 +139,11 @@ The Phase 9 owner is handling this work. This checkout contains no Rovo modules 
 
 ### P1-1. Revert
 
-- [x] Show recorded before and after values and a Revert action for eligible audit rows.
-- [x] Restore stored values and record a linked `reverted` event. Refuse existing conflicts and duplicate attempts.
-- [ ] On development, update labels, revert them from Audit, and capture the restored Jira value and linked audit row. Repeat after editing the field in Jira and capture the refusal.
+- [x] Show recorded before and after values with an **Open in Jira** action for manual review.
+- [ ] One-click restore with an atomic conflict check and a linked `reverted` event. The Jira Cloud REST API does not document the required conditional update, so Phase 10 defers this item.
+- [ ] On development, confirm **Open in Jira** opens the issue and the audit comparison stays available.
 
-Revert uses Jira's read and update endpoints. A human edit between those requests can race the update. Legacy transition rows that record only the transition ID lack the destination status needed for comparison. [Revert code](../src/admin/revert.ts) and [admin tests](../src/admin/desk.test.ts).
+See [Jira Cloud Edit issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-put) and the [admin tests](../src/admin/desk.test.ts).
 
 ### P1-2. Field allow-list
 
@@ -197,4 +197,4 @@ See [SUBMISSION.md](SUBMISSION.md) and [REQUIREMENTS_CHECK.md](REQUIREMENTS_CHEC
 ## Schedule and ownership
 
 - [ ] Close the remaining P0 proof and Marketplace handoff ahead of submission work. The Phase 9 owner is working separately.
-- [ ] Protect the 19 Dec package date. All seven Phase 10 items fit the local implementation pass on 30 Nov. The schedule still depends on development-site acceptance and the remaining submission tasks.
+- [ ] Protect the 19 Dec package date. The schedule still depends on development-site acceptance and the remaining submission tasks. Manual Jira review replaces one-click revert in this branch.

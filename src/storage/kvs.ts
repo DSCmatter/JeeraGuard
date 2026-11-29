@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { consumeWindow, type RateWindow } from "../policy/rate-limit.ts";
 import {
   injectionCodesFrom,
@@ -22,6 +22,7 @@ import {
 export type KeyValue = {
   get(key: string): Promise<unknown>;
   set(key: string, value: unknown): Promise<void>;
+  setAtomically(entries: Array<{ key: string; value: unknown }>): Promise<void>;
   create(key: string, value: unknown): Promise<boolean>;
   delete(key: string): Promise<void>;
   acquireLock(key: string, owner: string, ttlMs: number): Promise<boolean>;
@@ -89,18 +90,7 @@ export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActiv
       await kv.set(auditKey(event.id), event);
       await noteIssueActivity(kv, event);
       await noteRecent(kv, event);
-      await noteUse(kv, event);
       return event;
-    },
-    async getAudit(id) {
-      const event = await readRecord<AuditEvent>(kv, auditKey(id));
-      return event ? withInjectionCodes(event) : null;
-    },
-    async claimRevert(id, actor) {
-      return kv.create(`revert:${id}`, { actor });
-    },
-    async releaseRevert(id) {
-      await kv.delete(`revert:${id}`);
     },
     async consumeRateLimit(agentId, kind, limit, seconds) {
       const key = `rate:${agentId}:${kind}`;
@@ -187,7 +177,7 @@ export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActiv
         return null;
       }
       const claimed =
-        found.status === "claimed" && (status === "approved" || status === "rejected" || status === "uncertain");
+        found.status === "claimed" && (status === "rejected" || status === "uncertain");
       const expire = found.status === "pending" && status === "expired";
       if (!claimed && !expire) {
         return null;
@@ -207,6 +197,35 @@ export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActiv
         throw error;
       }
       return finished;
+    },
+    async completeApproval(id, decidedBy, audit) {
+      const action = await readRecord<PendingAction>(kv, pendingKey(id));
+      if (action?.status === "approved") return true;
+      if (action?.status !== "claimed") return false;
+      const finished: PendingAction = {
+        ...action, status: "approved", decidedBy, decidedAt: new Date().toISOString(),
+      };
+      const eventId = `evt_${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
+      const event = { ...auditFrom(audit), id: eventId };
+      await withLock(kv, `lock:${RECENT}`, async () => {
+        const entries: Array<{ key: string; value: unknown }> = [
+          { key: pendingKey(id), value: finished },
+          { key: auditKey(event.id), value: event },
+          { key: RECENT, value: keepRecent(await readRecentRows(kv), { id: event.id, ts: event.ts }) },
+        ];
+        const agentUse = await nextUse(kv, event);
+        if (agentUse) entries.push(agentUse);
+        if (!isActivityIssueKey(event.issueKey) || event.agentId === "unknown") {
+          await kv.setAtomically(entries);
+          return;
+        }
+        const key = issueActivityKey(event.issueKey);
+        await withLock(kv, `lock:${key}`, async () => {
+          const value = keepRecent(await readIssueActivity(kv, key), issueActivityEvent(event));
+          await kv.setAtomically([...entries, { key, value }]);
+        });
+      });
+      return true;
     },
     async claimPending(id) {
       const locked = await kv.create(claimKey(id), { id });
@@ -279,16 +298,18 @@ async function noteRecent(kv: KeyValue, event: AuditEvent): Promise<void> {
   await withLock(kv, `lock:${RECENT}`, async () => {
     const rows = await readRecentRows(kv);
     await kv.set(RECENT, keepRecent(rows, { id: event.id, ts: event.ts }));
+    const agentUse = await nextUse(kv, event);
+    if (agentUse) await kv.set(agentUse.key, agentUse.value);
   });
 }
 
-async function noteUse(kv: KeyValue, event: AuditEvent): Promise<void> {
+async function nextUse(kv: KeyValue, event: AuditEvent) {
   const key = useKey(event.agentId);
   const current = await kv.get(key);
   if (typeof current === "string" && current >= event.ts) {
-    return;
+    return null;
   }
-  await kv.set(key, event.ts);
+  return { key, value: event.ts };
 }
 
 async function readRecent(kv: KeyValue): Promise<string[]> {

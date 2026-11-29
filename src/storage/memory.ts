@@ -82,9 +82,6 @@ export type RecordStore = {
   getPolicy(id: string): Promise<PolicyRecord | null>;
   listPolicies(): Promise<PolicyRecord[]>;
   appendAudit(input: NewAudit): Promise<AuditEvent>;
-  getAudit(id: string): Promise<AuditEvent | null>;
-  claimRevert(id: string, actor: string): Promise<boolean>;
-  releaseRevert(id: string): Promise<void>;
   consumeRateLimit(agentId: string, kind: RateKind, limit: number, seconds: number): Promise<number>;
   listAudits(query?: AuditQuery): Promise<AuditEvent[]>;
   recentAudits(): Promise<AuditEvent[]>;
@@ -93,7 +90,8 @@ export type RecordStore = {
   createPending(input: NewPending): Promise<PendingAction>;
   getPending(id: string): Promise<PendingAction | null>;
   listPending(query?: PendingQuery): Promise<PendingAction[]>;
-  finishPending(id: string, status: "approved" | "rejected" | "expired" | "uncertain", decidedBy: string): Promise<PendingAction | null>;
+  finishPending(id: string, status: "rejected" | "expired" | "uncertain", decidedBy: string): Promise<PendingAction | null>;
+  completeApproval(id: string, decidedBy: string, audit: NewAudit): Promise<boolean>;
   claimPending(id: string): Promise<PendingAction | null>;
 };
 
@@ -110,7 +108,6 @@ export function createMemoryStore(): RecordStore {
   const agentLocks = new Map<string, Promise<void>>();
   const policies = new Map<string, PolicyRecord>();
   const audits: AuditEvent[] = [];
-  const reverts = new Set<string>();
   const rateWindows = new Map<string, RateWindow>();
   const recent: AuditEvent[] = [];
   const activityByIssue = new Map<string, IssueActivityEvent[]>();
@@ -129,7 +126,7 @@ export function createMemoryStore(): RecordStore {
     }
   }
 
-  return {
+  const store: RecordStore = {
     withAgentLock,
     async putAgent(agent) {
       agents.set(agent.id, copy(agent));
@@ -202,19 +199,6 @@ export function createMemoryStore(): RecordStore {
       }
       return copy(event);
     },
-    async getAudit(id) {
-      return copy(audits.find((event) => event.id === id) ?? null);
-    },
-    async claimRevert(id) {
-      if (reverts.has(id)) {
-        return false;
-      }
-      reverts.add(id);
-      return true;
-    },
-    async releaseRevert(id) {
-      reverts.delete(id);
-    },
     async consumeRateLimit(agentId, kind, limit, seconds) {
       const key = `${agentId}:${kind}`;
       const previous = rateWindows.get(key) ?? null;
@@ -265,7 +249,7 @@ export function createMemoryStore(): RecordStore {
         return null;
       }
       const claimed =
-        found.status === "claimed" && (status === "approved" || status === "rejected" || status === "uncertain");
+        found.status === "claimed" && (status === "rejected" || status === "uncertain");
       const expire = found.status === "pending" && status === "expired";
       if (!claimed && !expire) {
         return null;
@@ -274,6 +258,16 @@ export function createMemoryStore(): RecordStore {
       found.decidedBy = decidedBy;
       found.decidedAt = new Date().toISOString();
       return copy(found);
+    },
+    async completeApproval(actionId, decidedBy, audit) {
+      const action = pending.find((item) => item.id === actionId);
+      if (action?.status === "approved") return true;
+      if (action?.status !== "claimed") return false;
+      await store.appendAudit(audit);
+      action.status = "approved";
+      action.decidedBy = decidedBy;
+      action.decidedAt = new Date().toISOString();
+      return true;
     },
     async claimPending(actionId) {
       const found = pending.find((action) => action.id === actionId);
@@ -284,4 +278,5 @@ export function createMemoryStore(): RecordStore {
       return copy(found);
     },
   };
+  return store;
 }

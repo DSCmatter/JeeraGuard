@@ -78,17 +78,9 @@ describe("admin desk", () => {
     assert.equal("before" in allowed.events[0], false);
   });
 
-  it("restores recorded fields once and refuses a value changed in Jira", async () => {
+  it("provides audit snapshots for review and rejects the old automatic revert command", async () => {
     const store = createMemoryStore();
     const deps = depsFor(store);
-    let labels = ["after"];
-    let writes = 0;
-    deps.jira.getIssue = async (key) => ({ key, fields: { labels } });
-    deps.jira.updateFields = async (_key, fields) => {
-      writes += 1;
-      assert.deepEqual(fields, { labels: ["before"] });
-      labels = ["before"];
-    };
     const change = {
       agentId: "agent",
       tool: "jira_update_fields",
@@ -102,19 +94,15 @@ describe("admin desk", () => {
       requestId: "update",
     };
     const row = await store.appendAudit(change);
-    const results = await Promise.all([1, 2].map(() =>
-      handleAdmin(deps, { type: "revert", auditId: row.id }),
-    ));
-    assert.equal(results.filter((result) => result.type === "desk").length, 1);
-    assert.deepEqual(labels, ["before"]);
-    const [restored] = await store.listAudits({ outcome: "reverted" });
-    assert.equal(restored.requestId, row.id);
-    assert.deepEqual(restored.after, change.before);
-    const conflict = await store.appendAudit(change);
-    const rejected = await handleAdmin(deps, { type: "revert", auditId: conflict.id });
+    const opened = await handleAdmin(deps, { type: "open" });
+    assert.equal(opened.type, "desk");
+    const [event] = opened.desk.audit.events;
+    assert.equal(event?.issuePath, "/browse/PROJ-1");
+    assert.deepEqual(event.before, change.before);
+    assert.deepEqual(event.after, change.after);
+    const rejected = await handleAdmin(deps, { type: "revert", auditId: row.id });
     assert.equal(rejected.type, "rejected");
-    assert.match(rejected.reason, /Jira changed/);
-    assert.equal(writes, 1);
+    assert.deepEqual(await store.listAudits(), [row]);
   });
 
   it("shows the rate alert even when the audit filter excludes the denied event", async () => {

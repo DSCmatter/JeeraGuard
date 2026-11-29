@@ -68,7 +68,7 @@ export function createCloudJira(request: JiraRequest): JiraWork {
     async createIssue({ project, issueType, summary, description }) {
       const fields: Record<string, Json> = {
         project: { key: project },
-        issuetype: /^\d+$/.test(issueType) ? { id: issueType } : { name: issueType },
+        issuetype: issueType,
         summary,
       };
       if (description !== undefined && description !== "") {

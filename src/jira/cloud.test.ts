@@ -13,6 +13,18 @@ function http(status: number, body: string): JiraHttp {
 }
 
 describe("cloud jira", () => {
+  it("passes a digit-only issue type name as a name", async () => {
+    const request: JiraRequest = async (_path, init) => {
+      assert.deepEqual(init?.body, {
+        fields: { project: { key: "SPIKE" }, issuetype: { name: "10001" }, summary: "Numeric name" },
+      });
+      return http(201, '{"key":"SPIKE-42"}');
+    };
+    await createCloudJira(request).createIssue({
+      project: "SPIKE", issueType: { name: "10001" }, summary: "Numeric name",
+    });
+  });
+
   it("creates an issue with Jira REST fields and a multiline description", async () => {
     const request: JiraRequest = async (path, init) => {
       assert.equal(path, "/issue");
@@ -31,7 +43,7 @@ describe("cloud jira", () => {
       return http(201, '{"key":"SPIKE-42"}');
     };
     assert.deepEqual(await createCloudJira(request).createIssue({
-      project: "SPIKE", issueType: "10001", summary: "Phase 10 proof", description: "First\nSecond",
+      project: "SPIKE", issueType: { id: "10001" }, summary: "Phase 10 proof", description: "First\nSecond",
     }), { issueKey: "SPIKE-42" });
   });
 

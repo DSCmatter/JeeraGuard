@@ -42,7 +42,8 @@ export type TransitionChoice = { id: string; name: string; to: string };
 
 export type TransitionTarget = { transitionId: string } | { toStatus: string };
 
-export type NewIssue = { project: string; issueType: string; summary: string; description?: string };
+export type IssueTypeRef = { name: string } | { id: string };
+export type NewIssue = { project: string; issueType: IssueTypeRef; summary: string; description?: string };
 
 export type CommentDocument = {
   type: "doc";
@@ -345,10 +346,12 @@ const TOOLS: Record<ToolName, ToolSpec> = {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: "object",
-      required: ["project", "issueType", "summary"],
+      required: ["project", "summary"],
+      oneOf: [{ required: ["issueType"] }, { required: ["issueTypeId"] }],
       properties: {
         project: { type: "string", pattern: "^[A-Z][A-Z0-9_]+$" },
-        issueType: { type: "string", minLength: 1, maxLength: 255 },
+        issueType: { type: "string", minLength: 1, maxLength: 255, description: "Issue type name." },
+        issueTypeId: { type: "string", maxLength: 255, pattern: "^\\d+$", description: "Issue type ID." },
         summary: { type: "string", minLength: 1, maxLength: 255 },
         description: { type: "string", maxLength: LIMITS.body },
       },
@@ -356,11 +359,13 @@ const TOOLS: Record<ToolName, ToolSpec> = {
     parse(args: unknown): ParseResult {
       const record = isRecord(args) ? args : {};
       const target = readPolicyTarget("jira_create_issue", args);
-      const { issueType, summary, description } = record;
+      const { issueType: name, issueTypeId: id, summary, description } = record;
+      const issueType = id === undefined && validIssueText(name) ? { name }
+        : name === undefined && validIssueText(id) && /^\d+$/.test(id) ? { id } : null;
       if (!target.project || !isProjectKey(target.project) ||
-          !validIssueText(issueType) || !validIssueText(summary) ||
+          !issueType || !validIssueText(summary) ||
           (description !== undefined && (typeof description !== "string" || description.length > LIMITS.body))) {
-        return { ok: false, target, message: "Send a project key, issue type, and summary. Description is optional (up to 10000 characters)." };
+        return { ok: false, target, message: "Send a project key, summary, and either issueType (name) or issueTypeId. Description is optional (up to 10000 characters)." };
       }
       return { ok: true, call: { tool: "jira_create_issue", project: target.project, issueType, summary, description } };
     },

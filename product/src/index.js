@@ -720,10 +720,12 @@ var TOOLS = {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     inputSchema: {
       type: "object",
-      required: ["project", "issueType", "summary"],
+      required: ["project", "summary"],
+      oneOf: [{ required: ["issueType"] }, { required: ["issueTypeId"] }],
       properties: {
         project: { type: "string", pattern: "^[A-Z][A-Z0-9_]+$" },
-        issueType: { type: "string", minLength: 1, maxLength: 255 },
+        issueType: { type: "string", minLength: 1, maxLength: 255, description: "Issue type name." },
+        issueTypeId: { type: "string", maxLength: 255, pattern: "^\\d+$", description: "Issue type ID." },
         summary: { type: "string", minLength: 1, maxLength: 255 },
         description: { type: "string", maxLength: LIMITS.body }
       }
@@ -731,9 +733,10 @@ var TOOLS = {
     parse(args) {
       const record = isRecord(args) ? args : {};
       const target = readPolicyTarget("jira_create_issue", args);
-      const { issueType, summary, description } = record;
-      if (!target.project || !isProjectKey(target.project) || !validIssueText(issueType) || !validIssueText(summary) || description !== void 0 && (typeof description !== "string" || description.length > LIMITS.body)) {
-        return { ok: false, target, message: "Send a project key, issue type, and summary. Description is optional (up to 10000 characters)." };
+      const { issueType: name, issueTypeId: id, summary, description } = record;
+      const issueType = id === void 0 && validIssueText(name) ? { name } : name === void 0 && validIssueText(id) && /^\d+$/.test(id) ? { id } : null;
+      if (!target.project || !isProjectKey(target.project) || !issueType || !validIssueText(summary) || description !== void 0 && (typeof description !== "string" || description.length > LIMITS.body)) {
+        return { ok: false, target, message: "Send a project key, summary, and either issueType (name) or issueTypeId. Description is optional (up to 10000 characters)." };
       }
       return { ok: true, call: { tool: "jira_create_issue", project: target.project, issueType, summary, description } };
     }
@@ -1636,12 +1639,16 @@ async function approveClaimed(store2, jira, action, decidedBy) {
     await store2.appendAudit(audit(action, "uncertain", "uncertain", storedBefore, afterFrom(action)));
     return { ok: false, reason: "The write did not finish. Jira may already have changed." };
   }
-  const finished = await store2.finishPending(action.id, "approved", decidedBy);
-  if (!finished) {
-    return { ok: false, reason: NOT_WAITING };
+  const completion = audit(action, "approved", null, storedBefore, after, createdKey);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      if (await store2.completeApproval(action.id, decidedBy, completion)) return { ok: true };
+      break;
+    } catch {
+      console.error("Approval completion storage failed", action.id);
+    }
   }
-  await store2.appendAudit(audit(action, "approved", null, storedBefore, after, createdKey));
-  return { ok: true };
+  return { ok: false, reason: "Jira applied this write, but JiraGuard could not confirm the completion audit. Check Jira and the audit log." };
 }
 async function rejectPending(store2, actionId, decidedBy) {
   const action = await store2.claimPending(actionId);
@@ -1658,8 +1665,9 @@ async function rejectPending(store2, actionId, decidedBy) {
 function callFrom(action) {
   const args = action.args;
   if (action.tool === "jira_create_issue") {
-    const { project, issueType, summary, description } = args;
-    if (typeof project === "string" && typeof issueType === "string" && typeof summary === "string" && (description === void 0 || typeof description === "string")) {
+    const { project, summary, description } = args;
+    const issueType = storedIssueType(args.issueType);
+    if (typeof project === "string" && issueType && typeof summary === "string" && (description === void 0 || typeof description === "string")) {
       return { tool: action.tool, project, issueType, summary, description };
     }
     return null;
@@ -1691,6 +1699,13 @@ function callFrom(action) {
     default:
       return null;
   }
+}
+function storedIssueType(value) {
+  if (typeof value === "string") return /^\d+$/.test(value) ? { id: value } : { name: value };
+  const ref = snapshot(value);
+  if (typeof ref?.name === "string" && ref.id === void 0) return { name: ref.name };
+  if (typeof ref?.id === "string" && ref.name === void 0 && /^\d+$/.test(ref.id)) return { id: ref.id };
+  return null;
 }
 function snapshot(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -1724,114 +1739,6 @@ function actionProject(action) {
     return action.args.project;
   }
   return action.issueKey?.match(/^([A-Z][A-Z0-9_]+)-\d+$/)?.[1] ?? null;
-}
-
-// src/admin/revert.ts
-var import_node_util = require("node:util");
-function changeFrom(event) {
-  const { issueKey, outcome, tool, before, after } = event;
-  if (!issueKey || !before || !after || outcome !== "allowed" && outcome !== "approved") {
-    return null;
-  }
-  if (tool === "jira_update_fields") {
-    const fields = Object.keys(after);
-    if (fields.length && fields.every((field) => Object.hasOwn(before, field)) && fields.length === Object.keys(before).length && !(0, import_node_util.isDeepStrictEqual)(before, after)) {
-      return { issueKey, before, after };
-    }
-  }
-  if (tool === "jira_assign_issue" && isAccountId(before.accountId) && isAccountId(after.accountId) && before.accountId !== after.accountId) {
-    return { issueKey, before: { accountId: before.accountId }, after: { accountId: after.accountId } };
-  }
-  if (tool === "jira_transition_issue") {
-    const status = after.status ?? after.toStatus;
-    if (typeof before.status === "string" && typeof status === "string" && before.status !== status) {
-      return { issueKey, before: { status: before.status }, after: { status } };
-    }
-  }
-  return null;
-}
-function isAccountId(value) {
-  return value === null || typeof value === "string";
-}
-function canRevert(event) {
-  return changeFrom(event) !== null;
-}
-async function revertAudit(store2, jira, id, actor) {
-  const event = await store2.getAudit(id);
-  const change = event && changeFrom(event);
-  if (!event || !change) {
-    return { ok: false, reason: "This audit row has no reversible field change." };
-  }
-  if (!await store2.claimRevert(event.id, actor)) {
-    return { ok: false, reason: "JiraGuard already started a revert for this audit row. Check Jira and the audit log." };
-  }
-  const { before, after, issueKey } = change;
-  let restore;
-  let current;
-  try {
-    if (event.tool === "jira_assign_issue" && isAccountId(before.accountId)) {
-      const accountId = before.accountId;
-      const issue = await jira.getIssue(issueKey, ["assignee"]);
-      const assignee = issue.fields.assignee;
-      current = assignee === null ? { accountId: null } : { accountId: property(assignee, "accountId") };
-      restore = () => jira.assign(issueKey, accountId);
-    } else if (event.tool === "jira_transition_issue" && typeof before.status === "string") {
-      const transitions = await jira.listTransitions(issueKey);
-      const transition = transitions.find((choice) => choice.to === before.status);
-      const issue = await jira.getIssue(issueKey, ["status"]);
-      current = { status: property(issue.fields.status, "name") };
-      if (transition) {
-        restore = () => jira.transition(issueKey, { transitionId: transition.id });
-      }
-    } else {
-      const names = Object.keys(after);
-      const issue = await jira.getIssue(issueKey, names);
-      current = Object.fromEntries(names.filter((name) => Object.hasOwn(issue.fields, name)).map((name) => [name, issue.fields[name]]));
-      restore = () => jira.updateFields(issueKey, before);
-    }
-  } catch {
-    await store2.releaseRevert(event.id);
-    return { ok: false, reason: "JiraGuard could not check the current Jira values." };
-  }
-  if (!(0, import_node_util.isDeepStrictEqual)(current, after)) {
-    await store2.releaseRevert(event.id);
-    return { ok: false, reason: "Jira changed after this audit event. The current values differ from the recorded values." };
-  }
-  if (!restore) {
-    await store2.releaseRevert(event.id);
-    return { ok: false, reason: "Jira has no available transition back to the previous status." };
-  }
-  const audit2 = {
-    agentId: event.agentId,
-    tool: event.tool,
-    issueKey,
-    project: event.project,
-    outcome: "reverted",
-    reason: null,
-    before: after,
-    after: before,
-    injectionFlagged: false,
-    requestId: event.id
-  };
-  let outcome = "reverted";
-  try {
-    await restore();
-  } catch {
-    outcome = "uncertain";
-  }
-  try {
-    await store2.appendAudit(outcome === "reverted" ? audit2 : { ...audit2, outcome, reason: "revert_write_uncertain" });
-  } catch {
-    console.error("Revert audit append failed", event.id);
-    return { ok: false, reason: "Jira may have changed. JiraGuard could not confirm the audit entry." };
-  }
-  return outcome === "reverted" ? { ok: true } : { ok: false, reason: "JiraGuard could not confirm the revert. Check the issue before making another change." };
-}
-function property(value, key) {
-  if (value && typeof value === "object" && !Array.isArray(value) && Object.hasOwn(value, key)) {
-    return value[key];
-  }
-  return {};
 }
 
 // src/admin/audit-export.ts
@@ -1952,7 +1859,6 @@ async function handleAdmin(deps, payload) {
     case "createAgent":
     case "savePolicy":
     case "revoke":
-    case "revert":
     case "decide": {
       if (deps.actor === null) {
         return { type: "rejected", reason: SIGN_IN, desk: await buildDesk(deps, {}) };
@@ -1975,11 +1881,6 @@ async function runWrite(deps, actor, command) {
       return revoke(deps, command.agentId);
     case "decide":
       return decide2(deps, actor, command);
-    case "revert": {
-      const result = await revertAudit(deps.store, deps.jira, command.auditId, actor);
-      const desk = await buildDesk(deps, {});
-      return result.ok ? { type: "desk", desk } : { type: "rejected", reason: result.reason, desk };
-    }
     default: {
       const unreachable = command;
       return unreachable;
@@ -2081,8 +1982,6 @@ function parseCommand(payload) {
       return parseRevoke(payload);
     case "decide":
       return parseDecide(payload);
-    case "revert":
-      return typeof payload.auditId === "string" && /^evt_[a-f0-9]+$/.test(payload.auditId) ? { ok: true, command: { type: "revert", auditId: payload.auditId } } : { ok: false, reason: BAD_ACTION };
     case "filterAudit":
       return parseFilter(payload);
     case "exportAudit": {
@@ -2292,7 +2191,6 @@ async function buildDesk(deps, filter) {
   const approvals = await listApprovalQueue(deps.store);
   const recent = await deps.store.recentAudits();
   const events = recent.filter((event) => auditMatches(event, toQuery(filter)));
-  const revertedIds = new Set(recent.filter((event) => event.outcome === "reverted").map((event) => event.requestId));
   const policyById = new Map(policies.map((policy) => [policy.id, policy]));
   const nameById = new Map(agents.map((agent) => [agent.id, agent.name]));
   const throttled = new Set(recent.filter((event) => event.reason === RATE_LIMIT_REASON).map((event) => event.agentId));
@@ -2312,7 +2210,7 @@ async function buildDesk(deps, filter) {
     approvals,
     rateLimitedAgents: [...throttled].map((id) => nameById.get(id) ?? id),
     audit: {
-      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown", revertedIds)),
+      events: events.map((event) => toAuditCard(event, nameById.get(event.agentId) ?? "unknown")),
       empty: events.length > 0 ? "rows" : filterIsSet(filter) ? "no-match" : "setup"
     }
   };
@@ -2357,7 +2255,7 @@ function auditReasonText(reason, codes) {
   }
   return reason || injection;
 }
-function toAuditCard(event, agentName, revertedIds) {
+function toAuditCard(event, agentName) {
   return {
     id: event.id,
     ts: event.ts,
@@ -2374,7 +2272,7 @@ function toAuditCard(event, agentName, revertedIds) {
     injectionCodes: event.injectionCodes,
     reasonText: auditReasonText(event.reason, event.injectionCodes),
     requestId: event.requestId,
-    canRevert: !revertedIds.has(event.id) && canRevert(event)
+    issuePath: isActivityIssueKey(event.issueKey) ? `/browse/${event.issueKey}` : null
   };
 }
 
@@ -2452,7 +2350,7 @@ function createCloudJira(request) {
     async createIssue({ project, issueType, summary, description }) {
       const fields = {
         project: { key: project },
-        issuetype: /^\d+$/.test(issueType) ? { id: issueType } : { name: issueType },
+        issuetype: issueType,
         summary
       };
       if (description !== void 0 && description !== "") {
@@ -2671,18 +2569,7 @@ function createKvsStore(kv) {
       await kv.set(auditKey(event.id), event);
       await noteIssueActivity(kv, event);
       await noteRecent(kv, event);
-      await noteUse(kv, event);
       return event;
-    },
-    async getAudit(id) {
-      const event = await readRecord(kv, auditKey(id));
-      return event ? withInjectionCodes(event) : null;
-    },
-    async claimRevert(id, actor) {
-      return kv.create(`revert:${id}`, { actor });
-    },
-    async releaseRevert(id) {
-      await kv.delete(`revert:${id}`);
     },
     async consumeRateLimit(agentId, kind, limit, seconds) {
       const key = `rate:${agentId}:${kind}`;
@@ -2768,7 +2655,7 @@ function createKvsStore(kv) {
       if (!found) {
         return null;
       }
-      const claimed = found.status === "claimed" && (status === "approved" || status === "rejected" || status === "uncertain");
+      const claimed = found.status === "claimed" && (status === "rejected" || status === "uncertain");
       const expire = found.status === "pending" && status === "expired";
       if (!claimed && !expire) {
         return null;
@@ -2788,6 +2675,38 @@ function createKvsStore(kv) {
         throw error;
       }
       return finished;
+    },
+    async completeApproval(id, decidedBy, audit2) {
+      const action = await readRecord(kv, pendingKey(id));
+      if (action?.status === "approved") return true;
+      if (action?.status !== "claimed") return false;
+      const finished = {
+        ...action,
+        status: "approved",
+        decidedBy,
+        decidedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      const eventId = `evt_${(0, import_node_crypto2.createHash)("sha256").update(id).digest("hex").slice(0, 32)}`;
+      const event = { ...auditFrom(audit2), id: eventId };
+      await withLock(kv, `lock:${RECENT}`, async () => {
+        const entries = [
+          { key: pendingKey(id), value: finished },
+          { key: auditKey(event.id), value: event },
+          { key: RECENT, value: keepRecent(await readRecentRows(kv), { id: event.id, ts: event.ts }) }
+        ];
+        const agentUse = await nextUse(kv, event);
+        if (agentUse) entries.push(agentUse);
+        if (!isActivityIssueKey(event.issueKey) || event.agentId === "unknown") {
+          await kv.setAtomically(entries);
+          return;
+        }
+        const key = issueActivityKey(event.issueKey);
+        await withLock(kv, `lock:${key}`, async () => {
+          const value = keepRecent(await readIssueActivity(kv, key), issueActivityEvent(event));
+          await kv.setAtomically([...entries, { key, value }]);
+        });
+      });
+      return true;
     },
     async claimPending(id) {
       const locked = await kv.create(claimKey(id), { id });
@@ -2849,15 +2768,17 @@ async function noteRecent(kv, event) {
   await withLock(kv, `lock:${RECENT}`, async () => {
     const rows = await readRecentRows(kv);
     await kv.set(RECENT, keepRecent(rows, { id: event.id, ts: event.ts }));
+    const agentUse = await nextUse(kv, event);
+    if (agentUse) await kv.set(agentUse.key, agentUse.value);
   });
 }
-async function noteUse(kv, event) {
+async function nextUse(kv, event) {
   const key = useKey(event.agentId);
   const current = await kv.get(key);
   if (typeof current === "string" && current >= event.ts) {
-    return;
+    return null;
   }
-  await kv.set(key, event.ts);
+  return { key, value: event.ts };
 }
 async function readRecent(kv) {
   const rows = await readRecentRows(kv);
@@ -2985,6 +2906,11 @@ var store = createKvsStore({
   },
   async set(key, value) {
     await import_kvs.kvs.set(key, value);
+  },
+  async setAtomically(entries) {
+    const transaction = import_kvs.kvs.transact();
+    for (const { key, value } of entries) transaction.set(key, value);
+    await transaction.execute();
   },
   async create(key, value) {
     try {

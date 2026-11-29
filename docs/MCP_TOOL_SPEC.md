@@ -33,7 +33,7 @@ Design follows MCP server best practices: consistent `jira_` prefix, action-orie
 | `jira_transition_issue` | Move an issue to a new status | `issueKey`, `transitionId` or `toStatus` | Yes | F / F / F / T |
 | `jira_assign_issue` | Assign or unassign | `issueKey`, `accountId` or `null` | Yes | F / F / T / T |
 | `jira_update_fields` | Update allow-listed fields (labels, priority, etc.) | `issueKey`, `fields` (object) | Yes | F / F / T / T |
-| `jira_create_issue` (P1) | Create an issue in an allowed project | `project`, `issueType`, `summary`, `description?` | Yes | F / F / F / T |
+| `jira_create_issue` (P1) | Create an issue in an allowed project | `project`, `issueType` (name) or `issueTypeId`, `summary`, `description?` | Yes | F / F / F / T |
 
 No delete tool is exposed in v1 by design.
 

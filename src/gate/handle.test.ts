@@ -317,11 +317,12 @@ describe("handleMcp", () => {
       async createIssue(issue) {
         assert.equal(issue.project, "ALPHA");
         assert.equal(issue.summary, "Create proof");
+        assert.deepEqual(issue.issueType, { name: "10001" });
         created += 1;
         return { issueKey: `ALPHA-${created}` };
       },
     });
-    const args = { project: "ALPHA", issueType: "Task", summary: "Create proof", description: "Notes" };
+    const args = { project: "ALPHA", issueType: "10001", summary: "Create proof", description: "Notes" };
     async function create(token: string, id: number, project = "ALPHA") {
       return structured(await handleMcp(
         call(token, id, "jira_create_issue", { ...args, project }), { store, jira },
@@ -342,6 +343,19 @@ describe("handleMcp", () => {
     assert.equal(created, 2);
     assert.equal((await store.listAudits({ outcome: "approved" }))[0]?.issueKey, "ALPHA-1");
     assert.equal((await store.listAudits({ outcome: "allowed" }))[0]?.issueKey, "ALPHA-2");
+    const ambiguous = { ...args, issueTypeId: "10001" };
+    assert.equal(structured(await handleMcp(
+      call(allow.token, 64, "jira_create_issue", ambiguous), { store, jira },
+    )).status, "error");
+    jira.createIssue = async (issue) => {
+      assert.deepEqual(issue.issueType, { id: "10001" });
+      return { issueKey: "ALPHA-3" };
+    };
+    assert.equal(structured(await handleMcp(
+      call(allow.token, 65, "jira_create_issue", {
+        project: "ALPHA", summary: "Explicit issue type ID", issueTypeId: "10001",
+      }), { store, jira },
+    )).status, "ok");
   });
 
   it("reports the agent, catalog tools, and rate-limit ceilings", async () => {

@@ -19,6 +19,30 @@ function call(token: string, id: number, args: Record<string, unknown>, name = "
 }
 
 describe("approval queue", () => {
+  for (const persistent of [false, true]) {
+    it(`preserves one Jira write during ${persistent ? "persistent" : "transient"} completion storage failure`, async () => {
+      const { store, jira, transitions, release } = await heldTransition();
+      const [action] = await listApprovalQueue(store);
+      const complete = store.completeApproval;
+      let attempts = 0;
+      store.completeApproval = async (...args) => {
+        attempts += 1;
+        if (persistent || attempts === 1) throw new Error("storage unavailable");
+        return complete(...args);
+      };
+      release();
+      const result = await approvePending(store, jira, action.id, "admin");
+      assert.equal(result.ok, !persistent);
+      if (!result.ok) assert.match(result.reason, /Jira applied this write.*completion audit/);
+      assert.equal(attempts, 2);
+      assert.equal(transitions(), 1);
+      assert.equal((await store.getPending(action.id))?.status, persistent ? "claimed" : "approved");
+      assert.equal((await store.listAudits({ outcome: "approved" })).length, persistent ? 0 : 1);
+      assert.equal((await approvePending(store, jira, action.id, "admin")).ok, false);
+      assert.equal(transitions(), 1);
+    });
+  }
+
   for (const change of ["revoked", "tool", "project", "field", "write mode"] as const) {
     it(`rejects a held field update after ${change} access changes`, async () => {
       const { store, jira } = await heldTransition();

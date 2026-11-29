@@ -12,6 +12,9 @@ function memoryKv(values = new Map<string, unknown>()): KeyValue {
     async set(key, value) {
       values.set(key, value);
     },
+    async setAtomically(entries) {
+      for (const { key, value } of entries) values.set(key, value);
+    },
     async create(key, value) {
       if (values.has(key)) {
         return false;
@@ -44,6 +47,38 @@ function memoryKv(values = new Map<string, unknown>()): KeyValue {
 }
 
 describe("kvs store", () => {
+  it("commits an approved action with its audit and both indexes", async () => {
+    const kv = memoryKv();
+    let available = false;
+    const store = createKvsStore({
+      ...kv,
+      async setAtomically(entries) {
+        if (!available) throw new Error("storage unavailable");
+        return kv.setAtomically(entries);
+      },
+    });
+    const action = await store.createPending({
+      agentId: "agt_1", tool: "jira_update_fields", issueKey: "SPIKE-1", diff: [], args: {},
+    });
+    assert.equal((await store.claimPending(action.id))?.status, "claimed");
+    const audit = {
+      agentId: action.agentId, tool: action.tool, issueKey: action.issueKey, project: "SPIKE",
+      outcome: "approved" as const, reason: null, before: null, after: null,
+      injectionFlagged: false, requestId: action.id,
+    };
+    await assert.rejects(store.completeApproval(action.id, "admin", audit), /storage unavailable/);
+    assert.equal((await store.getPending(action.id))?.status, "claimed");
+    assert.deepEqual(await store.listAudits(), []);
+    available = true;
+    assert.equal(await store.completeApproval(action.id, "admin", audit), true);
+    assert.equal(await store.completeApproval(action.id, "admin", audit), true);
+    assert.equal((await store.getPending(action.id))?.status, "approved");
+    const [event] = await store.recentAudits();
+    assert.equal(event?.requestId, action.id);
+    assert.deepEqual((await store.recentIssueActivity("SPIKE-1")).map((row) => row.id), [event.id]);
+    assert.equal((await store.listAudits()).length, 1);
+  });
+
   it("loads a bounded issue index and backfills old audit rows only once", async () => {
     const kv = memoryKv();
     let scans = 0;
