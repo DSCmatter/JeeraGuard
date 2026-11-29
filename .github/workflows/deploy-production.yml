@@ -53,6 +53,9 @@ jobs:
       - name: Install Forge CLI
         run: npm install -g @forge/cli
 
+      - name: Disable Forge CLI analytics
+        run: forge settings set usage-analytics false
+
       - name: Deploy to production
         working-directory: product
         env:
