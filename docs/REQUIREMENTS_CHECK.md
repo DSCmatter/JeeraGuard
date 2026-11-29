@@ -106,7 +106,7 @@ PR #14 is merged into main. The source and local tests below cover that build. E
 | P1-6 Audit export | JSON and CSV apply the last applied admin filters to full audit history. The screen itself shows a recent window. The export test checks filtered rows and formula-like CSV cells. [Admin UI](../product/src/frontend/App.jsx) and [export test](../src/admin/desk.test.ts). | Download both formats on the development site and verify that they contain the expected filtered rows. |
 | `jira_create_issue` | Tests cover project scope, all three write modes, digit-only issue type names, and explicit type IDs. [MCP tests](../src/gate/handle.test.ts) and [Jira adapter tests](../src/jira/cloud.test.ts). | Check project denial, the held request before and after approval, and immediate creation under allow mode. |
 
-See the [plan checklist](PLAN_CHECKLIST.md#phase-10-p1) for the development checks in order. Marketplace acceptance is tracked under [bonus and submission status](#bonus-and-submission-status).
+See the [admin guide](ADMIN_GUIDE.md) for operating instructions and the [plan checklist](PLAN_CHECKLIST.md#phase-10-p1) for the development checks in order. Marketplace acceptance is tracked under [bonus and submission status](#bonus-and-submission-status).
 
 ## Follow-up approval test with testing_2
 
