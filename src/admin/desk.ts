@@ -15,6 +15,7 @@ import {
   type InjectionMode,
   type Json,
   type PolicyRecord,
+  type RateLimit,
   type WriteMode,
 } from "../domain/records.ts";
 import { catalogToolNames, type JiraWork } from "../gate/handle.ts";
@@ -42,7 +43,7 @@ export type AdminDeps = {
 };
 
 export type VisiblePolicy =
-  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode; allowLabels: boolean; injectionMode: InjectionMode }
+  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode; allowLabels: boolean; injectionMode: InjectionMode; rateLimit: RateLimit }
   | { kind: "missing" };
 
 export type AgentCard = {
@@ -86,6 +87,7 @@ export type DeskSnapshot = {
   endpointUrl: string;
   toolChoices: string[];
   writeModes: WriteMode[];
+  defaultRateLimit: RateLimit;
   outcomes: AuditOutcome[];
   agents: AgentCard[];
   approvals: QueueRow[];
@@ -107,6 +109,7 @@ export type AdminCommand =
       writeMode: WriteMode;
       allowLabels?: boolean;
       injectionMode?: InjectionMode;
+      rateLimit?: RateLimit;
     }
   | {
       type: "savePolicy";
@@ -116,6 +119,7 @@ export type AdminCommand =
       writeMode: WriteMode;
       allowLabels?: boolean;
       injectionMode?: InjectionMode;
+      rateLimit?: RateLimit;
     }
   | { type: "revoke"; agentId: string }
   | { type: "decide"; actionId: string; verdict: "approve" | "reject" }
@@ -130,7 +134,6 @@ export type AdminResult =
 
 const FORBIDDEN_KEYS = new Set([
   "fieldAllowList",
-  "rateLimit",
   "maxResults",
   "decidedBy",
   "endpointUrl",
@@ -158,6 +161,7 @@ type PolicyFields = {
   writeMode: WriteMode;
   allowLabels?: boolean;
   injectionMode?: InjectionMode;
+  rateLimit?: RateLimit;
 };
 
 type Parsed = { ok: true; command: AdminCommand } | { ok: false; reason: string };
@@ -224,7 +228,7 @@ async function createAgent(
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
     fieldAllowList: command.allowLabels ? ["labels"] : [...DEFAULT_POLICY_LIMITS.fieldAllowList],
-    rateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
+    rateLimit: command.rateLimit ?? { ...DEFAULT_POLICY_LIMITS.rateLimit },
     maxResults: DEFAULT_POLICY_LIMITS.maxResults,
     injectionMode: command.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode,
   });
@@ -253,12 +257,16 @@ async function savePolicy(
     ? [...current.fieldAllowList]
     : [...current.fieldAllowList.filter((field) => field !== "labels"), ...(command.allowLabels ? ["labels"] : [])];
   const injectionMode = command.injectionMode ?? current.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode;
+  const rateLimit = command.rateLimit ?? current.rateLimit;
   if (
     sameList(current.fieldAllowList, fieldAllowList) &&
     sameList(current.allowedProjects, command.allowedProjects) &&
     sameList(current.allowedTools, command.allowedTools) &&
     current.writeMode === command.writeMode &&
-    current.injectionMode === injectionMode
+    current.injectionMode === injectionMode &&
+    current.rateLimit.reads === rateLimit.reads &&
+    current.rateLimit.writes === rateLimit.writes &&
+    current.rateLimit.windowSeconds === rateLimit.windowSeconds
   ) {
     return { type: "desk", desk: await buildDesk(deps, {}) };
   }
@@ -267,7 +275,7 @@ async function savePolicy(
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
     fieldAllowList,
-    rateLimit: { ...current.rateLimit },
+    rateLimit,
     maxResults: current.maxResults,
     injectionMode,
   });
@@ -463,14 +471,29 @@ function parsePolicyFields(payload: Record<string, unknown>): { ok: true; fields
   }
   const normalized = normalizePolicy(projects, tools, payload.writeMode);
   if (!normalized.ok) return normalized;
+  const rateLimit = parseRateLimit(payload.rateLimit);
+  if (payload.rateLimit !== undefined && rateLimit === undefined) {
+    return { ok: false, reason: "Enter whole-number read and write quotas of zero or more and a valid window in seconds." };
+  }
   return {
     ok: true,
     fields: {
       ...normalized.fields,
       allowLabels: payload.allowLabels,
       injectionMode: payload.injectionMode,
+      rateLimit,
     },
   };
+}
+
+function parseRateLimit(value: unknown): RateLimit | undefined {
+  if (!isRecord(value)) return undefined;
+  const { reads, writes, windowSeconds } = value;
+  if (typeof reads !== "number" || !Number.isSafeInteger(reads) || reads < 0 ||
+      typeof writes !== "number" || !Number.isSafeInteger(writes) || writes < 0 ||
+      typeof windowSeconds !== "number" || windowSeconds < 1 || !Number.isSafeInteger(windowSeconds) ||
+      !Number.isSafeInteger(Date.now() + windowSeconds * 1000)) return undefined;
+  return { reads, writes, windowSeconds };
 }
 
 function isInjectionMode(value: unknown): value is InjectionMode {
@@ -588,6 +611,7 @@ async function buildDesk(deps: AdminDeps, filter: AuditFilter): Promise<DeskSnap
     endpointUrl: deps.endpointUrl,
     toolChoices: catalogToolNames(),
     writeModes: [...WRITE_MODES],
+    defaultRateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
     outcomes: [...AUDIT_OUTCOMES],
     agents: cards,
     approvals,
@@ -635,6 +659,7 @@ function toCard(agent: AgentRecord, policy: PolicyRecord | null, lastUsedAt: str
           writeMode: policy.writeMode,
           allowLabels: policy.fieldAllowList.includes("labels"),
           injectionMode: policy.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode,
+          rateLimit: { ...policy.rateLimit },
         }
       : { kind: "missing" },
   };

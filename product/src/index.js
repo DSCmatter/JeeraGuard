@@ -1844,7 +1844,6 @@ function parseAccountId(value) {
 }
 var FORBIDDEN_KEYS = /* @__PURE__ */ new Set([
   "fieldAllowList",
-  "rateLimit",
   "maxResults",
   "decidedBy",
   "endpointUrl",
@@ -1916,7 +1915,7 @@ async function createAgent(deps, actor, command) {
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
     fieldAllowList: command.allowLabels ? ["labels"] : [...DEFAULT_POLICY_LIMITS.fieldAllowList],
-    rateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
+    rateLimit: command.rateLimit ?? { ...DEFAULT_POLICY_LIMITS.rateLimit },
     maxResults: DEFAULT_POLICY_LIMITS.maxResults,
     injectionMode: command.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode
   });
@@ -1939,7 +1938,8 @@ async function savePolicy(deps, command) {
   }
   const fieldAllowList = command.allowLabels === void 0 ? [...current.fieldAllowList] : [...current.fieldAllowList.filter((field) => field !== "labels"), ...command.allowLabels ? ["labels"] : []];
   const injectionMode = command.injectionMode ?? current.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode;
-  if (sameList(current.fieldAllowList, fieldAllowList) && sameList(current.allowedProjects, command.allowedProjects) && sameList(current.allowedTools, command.allowedTools) && current.writeMode === command.writeMode && current.injectionMode === injectionMode) {
+  const rateLimit = command.rateLimit ?? current.rateLimit;
+  if (sameList(current.fieldAllowList, fieldAllowList) && sameList(current.allowedProjects, command.allowedProjects) && sameList(current.allowedTools, command.allowedTools) && current.writeMode === command.writeMode && current.injectionMode === injectionMode && current.rateLimit.reads === rateLimit.reads && current.rateLimit.writes === rateLimit.writes && current.rateLimit.windowSeconds === rateLimit.windowSeconds) {
     return { type: "desk", desk: await buildDesk(deps, {}) };
   }
   const policy = await deps.store.createPolicy({
@@ -1947,7 +1947,7 @@ async function savePolicy(deps, command) {
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
     fieldAllowList,
-    rateLimit: { ...current.rateLimit },
+    rateLimit,
     maxResults: current.maxResults,
     injectionMode
   });
@@ -2118,14 +2118,25 @@ function parsePolicyFields(payload) {
   }
   const normalized = normalizePolicy(projects, tools, payload.writeMode);
   if (!normalized.ok) return normalized;
+  const rateLimit = parseRateLimit(payload.rateLimit);
+  if (payload.rateLimit !== void 0 && rateLimit === void 0) {
+    return { ok: false, reason: "Enter whole-number read and write quotas of zero or more and a valid window in seconds." };
+  }
   return {
     ok: true,
     fields: {
       ...normalized.fields,
       allowLabels: payload.allowLabels,
-      injectionMode: payload.injectionMode
+      injectionMode: payload.injectionMode,
+      rateLimit
     }
   };
+}
+function parseRateLimit(value) {
+  if (!isRecord2(value)) return void 0;
+  const { reads, writes, windowSeconds } = value;
+  if (typeof reads !== "number" || !Number.isSafeInteger(reads) || reads < 0 || typeof writes !== "number" || !Number.isSafeInteger(writes) || writes < 0 || typeof windowSeconds !== "number" || windowSeconds < 1 || !Number.isSafeInteger(windowSeconds) || !Number.isSafeInteger(Date.now() + windowSeconds * 1e3)) return void 0;
+  return { reads, writes, windowSeconds };
 }
 function isInjectionMode(value) {
   return INJECTION_MODES.some((mode) => mode === value);
@@ -2228,6 +2239,7 @@ async function buildDesk(deps, filter) {
     endpointUrl: deps.endpointUrl,
     toolChoices: catalogToolNames(),
     writeModes: [...WRITE_MODES],
+    defaultRateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
     outcomes: [...AUDIT_OUTCOMES],
     agents: cards,
     approvals,
@@ -2264,7 +2276,8 @@ function toCard(agent, policy, lastUsedAt) {
       allowedTools: [...policy.allowedTools],
       writeMode: policy.writeMode,
       allowLabels: policy.fieldAllowList.includes("labels"),
-      injectionMode: policy.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode
+      injectionMode: policy.injectionMode ?? DEFAULT_POLICY_LIMITS.injectionMode,
+      rateLimit: { ...policy.rateLimit }
     } : { kind: "missing" }
   };
 }
@@ -2539,6 +2552,10 @@ var AGENTS = "index:agents";
 var POLICIES = "index:policies";
 var RECENT = "index:audit-recent";
 var ISSUE_ACTIVITY_BACKFILLED = "migration:issue-activity:v1";
+var AUDIT_ID_PREFIX = "audit:evt_";
+var AUDIT_ID_DIGITS = "0123456789abcdef";
+var BACKFILL_BATCH_SIZE = 20;
+var BACKFILL_BATCHES_PER_RUN = 8;
 var LOCK_TTL_MS = 6e4;
 var LOCK_WAIT_MS = 12e3;
 var LOCK_PAUSE_MS = 50;
@@ -2632,17 +2649,25 @@ function createKvsStore(kv) {
     },
     async backfillIssueActivity() {
       if (await kv.get(ISSUE_ACTIVITY_BACKFILLED) === true) return;
-      const byIssue = /* @__PURE__ */ new Map();
-      for (const { value } of await kv.list("audit:")) {
-        const event = asAudit(value);
-        if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
-        const rows = byIssue.get(event.issueKey) ?? [];
-        byIssue.set(event.issueKey, keepRecent(rows, issueActivityEvent(event)));
-      }
-      for (const [issueKey, events] of byIssue) {
-        await mergeIssueActivity(kv, issueKey, events);
-      }
-      await kv.set(ISSUE_ACTIVITY_BACKFILLED, true);
+      await withLock(kv, `lock:${ISSUE_ACTIVITY_BACKFILLED}`, async () => {
+        const saved = await kv.get(ISSUE_ACTIVITY_BACKFILLED);
+        if (saved === true) return;
+        const prefixes = Array.isArray(saved) ? [...saved.filter(isAuditPrefix)] : [AUDIT_ID_PREFIX];
+        for (let batch = 0; batch < BACKFILL_BATCHES_PER_RUN; batch += 1) {
+          const prefix = prefixes.pop();
+          if (!prefix) break;
+          const { rows, hasMore } = await kv.firstPage(prefix, BACKFILL_BATCH_SIZE);
+          if (hasMore) {
+            if (prefix.length === AUDIT_ID_PREFIX.length + 16) {
+              await backfillIssueRows(kv, [{ value: await kv.get(prefix) }]);
+            }
+            for (const digit of AUDIT_ID_DIGITS) prefixes.push(prefix + digit);
+          } else {
+            await backfillIssueRows(kv, rows);
+          }
+          await kv.set(ISSUE_ACTIVITY_BACKFILLED, prefixes.length ? prefixes : true);
+        }
+      }, 36e4);
     },
     async lastUse(agentId) {
       const value = await kv.get(useKey(agentId));
@@ -2766,6 +2791,20 @@ function policyKey(id) {
 function auditKey(id) {
   return `audit:${id}`;
 }
+function isAuditPrefix(value) {
+  return typeof value === "string" && /^audit:evt_[a-f0-9]{0,32}$/.test(value);
+}
+async function backfillIssueRows(kv, rows) {
+  const byIssue = /* @__PURE__ */ new Map();
+  for (const { value } of rows) {
+    const event = asAudit(value);
+    if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
+    const events = byIssue.get(event.issueKey) ?? [];
+    events.push(issueActivityEvent(event));
+    byIssue.set(event.issueKey, events);
+  }
+  for (const [issueKey, events] of byIssue) await mergeIssueActivity(kv, issueKey, events);
+}
 function issueActivityKey(issueKey) {
   return `index:issue-activity:${issueKey}`;
 }
@@ -2866,11 +2905,11 @@ async function addId(kv, index, id) {
     }
   });
 }
-async function withLock(kv, lock, body) {
+async function withLock(kv, lock, body, ttlMs = LOCK_TTL_MS) {
   const owner = (0, import_node_crypto2.randomBytes)(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (; ; ) {
-    if (await kv.acquireLock(lock, owner, LOCK_TTL_MS)) {
+    if (await kv.acquireLock(lock, owner, ttlMs)) {
       try {
         return await body();
       } finally {
@@ -3005,6 +3044,10 @@ var store = createKvsStore({
       cursor = page.nextCursor;
     } while (cursor);
     return rows;
+  },
+  async firstPage(prefix, limit) {
+    const page = await import_kvs.kvs.query().where("key", import_kvs.WhereConditions.beginsWith(prefix)).limit(limit).getMany();
+    return { rows: page.results, hasMore: Boolean(page.nextCursor) };
   }
 });
 async function mcpHandler(request) {

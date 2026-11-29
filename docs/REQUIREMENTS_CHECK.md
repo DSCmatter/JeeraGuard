@@ -98,8 +98,8 @@ Phase 10 branch snapshot, 30 Nov 2026. Development-site acceptance for this buil
 |---|---|---|
 | P1-1 Revert | The Audit table exposes the stored before and after values and opens the Jira issue for manual review. The resolver rejects the old automatic revert command. | Manual review pending. One-click revert acceptance is open. |
 | P1-2 Field allow-list | MCP tests allow labels and deny a mixed labels/assignee update before queuing it. The denial lists `labels`. | [PR #11](https://github.com/DSCmatter/JiraGuard/pull/11) proved labels and denied summary on a reviewer-owned deployment. The target-site labels/assignee pair is pending. |
-| P1-3 Rate limits | Concurrent read tests enforce the quota and verify the retry message. The admin resolver returns a throttle alert even with filtered audit rows. | Pending. |
-| P1-4 Issue panel | Tests verify Jira-user access, a bounded per-issue read, and backfill logic for existing events. Panel loads use the index without scanning audit history. | Pending. |
+| P1-3 Rate limits | Admin tests validate and save per-agent quotas. Concurrent read tests enforce the quota and verify the retry message. The admin resolver returns a throttle alert even with filtered audit rows. | Pending. |
+| P1-4 Issue panel | Tests verify Jira-user access, a bounded per-issue read, and resumable legacy backfill in bounded batches. Panel loads use the index without scanning audit history. | Pending. |
 | P1-5 Injection modes | Admin tests save agent modes. MCP tests verify annotate, repeated span redaction, and field withholding with audit flags. | Pending. |
 | P1-6 Audit export | The admin export test checks matching JSON and CSV rows and protects CSV formula-like cells. The UI uses the last applied filters. | Pending. |
 | `jira_create_issue` | MCP tests cover project restriction, all three write modes, and digit-only names. Jira adapter tests verify the distinct name and ID payloads. | Pending. |

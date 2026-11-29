@@ -28,12 +28,17 @@ export type KeyValue = {
   acquireLock(key: string, owner: string, ttlMs: number): Promise<boolean>;
   releaseLock(key: string, owner: string): Promise<void>;
   list(prefix: string): Promise<Array<{ key: string; value: unknown }>>;
+  firstPage(prefix: string, limit: number): Promise<{ rows: Array<{ key: string; value: unknown }>; hasMore: boolean }>;
 };
 
 const AGENTS = "index:agents";
 const POLICIES = "index:policies";
 const RECENT = "index:audit-recent";
 const ISSUE_ACTIVITY_BACKFILLED = "migration:issue-activity:v1";
+const AUDIT_ID_PREFIX = "audit:evt_";
+const AUDIT_ID_DIGITS = "0123456789abcdef";
+const BACKFILL_BATCH_SIZE = 20;
+const BACKFILL_BATCHES_PER_RUN = 8;
 // The lease outlasts Forge's 55-second web trigger runtime.
 const LOCK_TTL_MS = 60_000;
 const LOCK_WAIT_MS = 12_000;
@@ -130,17 +135,25 @@ export function createKvsStore(kv: KeyValue): RecordStore & { backfillIssueActiv
     },
     async backfillIssueActivity() {
       if (await kv.get(ISSUE_ACTIVITY_BACKFILLED) === true) return;
-      const byIssue = new Map<string, IssueActivityEvent[]>();
-      for (const { value } of await kv.list("audit:")) {
-        const event = asAudit(value);
-        if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
-        const rows = byIssue.get(event.issueKey) ?? [];
-        byIssue.set(event.issueKey, keepRecent(rows, issueActivityEvent(event)));
-      }
-      for (const [issueKey, events] of byIssue) {
-        await mergeIssueActivity(kv, issueKey, events);
-      }
-      await kv.set(ISSUE_ACTIVITY_BACKFILLED, true);
+      await withLock(kv, `lock:${ISSUE_ACTIVITY_BACKFILLED}`, async () => {
+        const saved = await kv.get(ISSUE_ACTIVITY_BACKFILLED);
+        if (saved === true) return;
+        const prefixes = Array.isArray(saved) ? [...saved.filter(isAuditPrefix)] : [AUDIT_ID_PREFIX];
+        for (let batch = 0; batch < BACKFILL_BATCHES_PER_RUN; batch += 1) {
+          const prefix = prefixes.pop();
+          if (!prefix) break;
+          const { rows, hasMore } = await kv.firstPage(prefix, BACKFILL_BATCH_SIZE);
+          if (hasMore) {
+            if (prefix.length === AUDIT_ID_PREFIX.length + 16) {
+              await backfillIssueRows(kv, [{ value: await kv.get(prefix) }]);
+            }
+            for (const digit of AUDIT_ID_DIGITS) prefixes.push(prefix + digit);
+          } else {
+            await backfillIssueRows(kv, rows);
+          }
+          await kv.set(ISSUE_ACTIVITY_BACKFILLED, prefixes.length ? prefixes : true);
+        }
+      }, 360_000);
     },
     async lastUse(agentId) {
       const value = await kv.get(useKey(agentId));
@@ -268,6 +281,22 @@ function auditKey(id: string): string {
   return `audit:${id}`;
 }
 
+function isAuditPrefix(value: unknown): value is string {
+  return typeof value === "string" && /^audit:evt_[a-f0-9]{0,32}$/.test(value);
+}
+
+async function backfillIssueRows(kv: KeyValue, rows: Array<{ value: unknown }>): Promise<void> {
+  const byIssue = new Map<string, IssueActivityEvent[]>();
+  for (const { value } of rows) {
+    const event = asAudit(value);
+    if (!event || !isActivityIssueKey(event.issueKey) || event.agentId === "unknown") continue;
+    const events = byIssue.get(event.issueKey) ?? [];
+    events.push(issueActivityEvent(event));
+    byIssue.set(event.issueKey, events);
+  }
+  for (const [issueKey, events] of byIssue) await mergeIssueActivity(kv, issueKey, events);
+}
+
 function issueActivityKey(issueKey: string): string {
   return `index:issue-activity:${issueKey}`;
 }
@@ -388,11 +417,11 @@ async function addId(kv: KeyValue, index: string, id: string): Promise<void> {
   });
 }
 
-async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>): Promise<T> {
+async function withLock<T>(kv: KeyValue, lock: string, body: () => Promise<T>, ttlMs = LOCK_TTL_MS): Promise<T> {
   const owner = randomBytes(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (;;) {
-    if (await kv.acquireLock(lock, owner, LOCK_TTL_MS)) {
+    if (await kv.acquireLock(lock, owner, ttlMs)) {
       try {
         return await body();
       } finally {

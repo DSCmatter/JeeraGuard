@@ -95,6 +95,10 @@ const store = createKvsStore({
     } while (cursor);
     return rows;
   },
+  async firstPage(prefix, limit) {
+    const page = await kvs.query().where("key", WhereConditions.beginsWith(prefix)).limit(limit).getMany();
+    return { rows: page.results, hasMore: Boolean(page.nextCursor) };
+  },
 });
 
 export async function mcpHandler(request: WebtriggerRequest): Promise<WebtriggerResponse> {

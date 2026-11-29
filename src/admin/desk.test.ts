@@ -53,6 +53,34 @@ const createCommand = {
 };
 
 describe("admin desk", () => {
+  it("validates and persists per-agent quotas on create and policy save", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const rateLimit = { reads: 7, writes: 0, windowSeconds: 60 };
+    const created = await handleAdmin(deps, { ...createCommand, rateLimit });
+    assert.equal(created.type, "created");
+    const [agent] = created.desk.agents;
+    assert.equal(agent.policy.kind, "set");
+    assert.deepEqual(agent.policy.rateLimit, rateLimit);
+    const save = { ...createCommand, type: "savePolicy", agentId: agent.id };
+    const changed = { reads: 0, writes: 4, windowSeconds: 120 };
+    const result = await handleAdmin(deps, { ...save, rateLimit: changed });
+    assert.equal(result.type, "desk");
+    const policy = result.desk.agents[0].policy;
+    assert.equal(policy.kind, "set");
+    assert.deepEqual(policy.rateLimit, changed);
+    const stored = await store.getAgent(agent.id);
+    assert.ok(stored);
+    assert.deepEqual((await store.getPolicy(stored.policy_id))?.rateLimit, changed);
+    for (const invalid of [
+      { ...changed, reads: -1 }, { ...changed, writes: 1.5 }, { ...changed, windowSeconds: 0 },
+      { ...changed, reads: "1" }, { reads: 1, writes: 2 },
+    ]) {
+      assert.equal((await handleAdmin(deps, { ...save, rateLimit: invalid })).type, "rejected");
+    }
+    assert.equal((await store.getAgent(agent.id))?.policy_id, stored.policy_id);
+  });
+
   it("shows only the current issue's event metadata after checking Jira permission", async () => {
     const store = createMemoryStore();
     const created = await handleAdmin(depsFor(store), createCommand);

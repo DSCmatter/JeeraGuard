@@ -49,6 +49,7 @@ export default function App() {
   const [projects, setProjects] = useState("");
   const [tools, setTools] = useState(["guard_whoami"]);
   const [writeMode, setWriteMode] = useState("approve");
+  const [rateLimit, setRateLimit] = useState(null);
   const [allowLabels, setAllowLabels] = useState(false);
   const [injectionMode, setInjectionMode] = useState("annotate");
   const [auditAgent, setAuditAgent] = useState("");
@@ -134,6 +135,7 @@ export default function App() {
       allowedProjects: projectKeys(projects),
       allowedTools: tools,
       writeMode,
+      rateLimit: rateLimit ?? undefined,
       allowLabels,
       injectionMode,
     });
@@ -311,6 +313,7 @@ export default function App() {
                     </div>
                   </div>
                   <InjectionModePicker id="new-injection-mode" value={injectionMode} onChange={setInjectionMode} />
+                  <QuotaInputs value={rateLimit ?? desk.defaultRateLimit} onChange={setRateLimit} />
                   <fieldset className="fieldset">
                     <legend className="label">Tools</legend>
                     <div className="checks">
@@ -576,7 +579,7 @@ export default function App() {
 function AgentRow({ agent, toolChoices, writeModes, onRevoke, onSave, locked }) {
   const policyKey =
     agent.policy.kind === "set"
-      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}|${agent.policy.injectionMode}`
+      ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}|${agent.policy.injectionMode}|${JSON.stringify(agent.policy.rateLimit)}`
       : "missing";
   return (
     <section className="card">
@@ -608,6 +611,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
   const [projects, setProjects] = useState(policy ? policy.allowedProjects.join(", ") : "");
   const [tools, setTools] = useState(policy ? policy.allowedTools : []);
   const [writeMode, setWriteMode] = useState(policy ? policy.writeMode : "approve");
+  const [rateLimit, setRateLimit] = useState(policy?.rateLimit);
   const [allowLabels, setAllowLabels] = useState(policy?.allowLabels ?? false);
   const [injectionMode, setInjectionMode] = useState(policy?.injectionMode ?? "annotate");
   if (!policy) {
@@ -669,6 +673,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
         Allow updating labels with jira_update_fields
       </label>
       <InjectionModePicker id={`${agent.id}-injection-mode`} value={injectionMode} onChange={setInjectionMode} />
+      <QuotaInputs value={rateLimit} onChange={setRateLimit} />
       <div className="actions">
         <button
           type="button"
@@ -681,6 +686,7 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
               allowedProjects: projectKeys(projects),
               allowedTools: tools,
               writeMode,
+              rateLimit,
               allowLabels,
               injectionMode,
             })
@@ -690,6 +696,26 @@ function PolicyDraft({ agent, toolChoices, writeModes, onSave, locked }) {
         </button>
       </div>
     </div>
+  );
+}
+
+function QuotaInputs({ value, onChange }) {
+  return (
+    <fieldset className="fieldset">
+      <legend className="label">Rate limits</legend>
+      <div className="grid">
+        {[["reads", "Reads per window", 0], ["writes", "Writes per window", 0], ["windowSeconds", "Window (seconds)", 1]]
+          .map(([key, label, min]) => (
+            <label className="field" key={key}>
+              <span className="label">{label}</span>
+              <input className="textfield" type="number" min={min} step="1" value={value[key]}
+                onChange={(event) => onChange({
+                  ...value, [key]: event.target.value === "" ? "" : event.target.valueAsNumber,
+                })} />
+            </label>
+          ))}
+      </div>
+    </fieldset>
   );
 }
 
