@@ -37,7 +37,7 @@ export type AdminDeps = {
 };
 
 export type VisiblePolicy =
-  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode }
+  | { kind: "set"; allowedProjects: string[]; allowedTools: string[]; writeMode: WriteMode; allowLabels: boolean }
   | { kind: "missing" };
 
 export type AgentCard = {
@@ -98,6 +98,7 @@ export type AdminCommand =
       allowedProjects: string[];
       allowedTools: string[];
       writeMode: WriteMode;
+      allowLabels?: boolean;
     }
   | {
       type: "savePolicy";
@@ -105,6 +106,7 @@ export type AdminCommand =
       allowedProjects: string[];
       allowedTools: string[];
       writeMode: WriteMode;
+      allowLabels?: boolean;
     }
   | { type: "revoke"; agentId: string }
   | { type: "decide"; actionId: string; verdict: "approve" | "reject" }
@@ -144,6 +146,7 @@ type PolicyFields = {
   allowedProjects: string[];
   allowedTools: string[];
   writeMode: WriteMode;
+  allowLabels?: boolean;
 };
 
 type Parsed = { ok: true; command: AdminCommand } | { ok: false; reason: string };
@@ -204,7 +207,7 @@ async function createAgent(
     allowedProjects: command.allowedProjects,
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
-    fieldAllowList: [...DEFAULT_POLICY_LIMITS.fieldAllowList],
+    fieldAllowList: command.allowLabels ? ["labels"] : [...DEFAULT_POLICY_LIMITS.fieldAllowList],
     rateLimit: { ...DEFAULT_POLICY_LIMITS.rateLimit },
     maxResults: DEFAULT_POLICY_LIMITS.maxResults,
     injectionMode: DEFAULT_POLICY_LIMITS.injectionMode,
@@ -230,7 +233,11 @@ async function savePolicy(
   if (!current) {
     return { type: "rejected", reason: MISSING_POLICY, desk: await buildDesk(deps, {}) };
   }
+  const fieldAllowList = command.allowLabels === undefined
+    ? [...current.fieldAllowList]
+    : [...current.fieldAllowList.filter((field) => field !== "labels"), ...(command.allowLabels ? ["labels"] : [])];
   if (
+    sameList(current.fieldAllowList, fieldAllowList) &&
     sameList(current.allowedProjects, command.allowedProjects) &&
     sameList(current.allowedTools, command.allowedTools) &&
     current.writeMode === command.writeMode
@@ -241,7 +248,7 @@ async function savePolicy(
     allowedProjects: command.allowedProjects,
     allowedTools: command.allowedTools,
     writeMode: command.writeMode,
-    fieldAllowList: [...current.fieldAllowList],
+    fieldAllowList,
     rateLimit: { ...current.rateLimit },
     maxResults: current.maxResults,
     injectionMode: current.injectionMode,
@@ -420,10 +427,13 @@ function parseFilter(payload: Record<string, unknown>): Parsed {
 function parsePolicyFields(payload: Record<string, unknown>): { ok: true; fields: PolicyFields } | { ok: false; reason: string } {
   const projects = stringArray(payload.allowedProjects);
   const tools = stringArray(payload.allowedTools);
-  if (!projects || !tools || !isWriteMode(payload.writeMode)) {
+  if (!projects || !tools || !isWriteMode(payload.writeMode) ||
+      (payload.allowLabels !== undefined && typeof payload.allowLabels !== "boolean")) {
     return { ok: false, reason: BAD_FORM };
   }
-  return normalizePolicy(projects, tools, payload.writeMode);
+  const normalized = normalizePolicy(projects, tools, payload.writeMode);
+  if (!normalized.ok) return normalized;
+  return { ok: true, fields: { ...normalized.fields, ...(typeof payload.allowLabels === "boolean" ? { allowLabels: payload.allowLabels } : {}) } };
 }
 
 function normalizePolicy(
@@ -580,6 +590,7 @@ function toCard(agent: AgentRecord, policy: PolicyRecord | null, lastUsedAt: str
           allowedProjects: [...policy.allowedProjects],
           allowedTools: [...policy.allowedTools],
           writeMode: policy.writeMode,
+          allowLabels: policy.fieldAllowList.includes("labels"),
         }
       : { kind: "missing" },
   };

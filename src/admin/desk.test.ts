@@ -130,6 +130,104 @@ describe("admin desk", () => {
     assert.equal((await store.listPolicies()).length, before.length + 1);
   });
 
+  it("defaults labels to disabled and enables them when an admin creates an agent", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const defaultAgent = await handleAdmin(deps, createCommand);
+    assert.equal(defaultAgent.type, "created");
+    if (defaultAgent.type !== "created") throw new Error("agent creation failed");
+    const defaultCard = defaultAgent.desk.agents.find((card) => card.name === "Inspector");
+    assert.ok(defaultCard && defaultCard.policy.kind === "set");
+    assert.equal(defaultCard.policy.allowLabels, false);
+    const defaultStored = await store.getAgent(defaultCard.id);
+    assert.ok(defaultStored);
+    assert.deepEqual((await store.getPolicy(defaultStored.policy_id))?.fieldAllowList, []);
+
+    const enabled = await handleAdmin(deps, { ...createCommand, name: "Labels", allowLabels: true });
+    assert.equal(enabled.type, "created");
+    if (enabled.type !== "created") throw new Error("agent creation failed");
+    const card = enabled.desk.agents.find((item) => item.name === "Labels");
+    assert.ok(card && card.policy.kind === "set");
+    assert.equal(card.policy.allowLabels, true);
+    const agent = await store.getAgent(card.id);
+    assert.ok(agent);
+    assert.deepEqual((await store.getPolicy(agent.policy_id))?.fieldAllowList, ["labels"]);
+  });
+
+  it("updates labels permission and preserves other fields and limits", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    const created = await handleAdmin(deps, createCommand);
+    assert.equal(created.type, "created");
+    if (created.type !== "created") throw new Error("agent creation failed");
+    const agentId = created.desk.agents[0]!.id;
+    const originalAgent = await store.getAgent(agentId);
+    assert.ok(originalAgent);
+    const original = await store.getPolicy(originalAgent.policy_id);
+    assert.ok(original);
+    const seeded = await store.createPolicy({ ...original, fieldAllowList: ["priority"] });
+    await store.patchAgent(agentId, { policy_id: seeded.id });
+
+    const save = { type: "savePolicy", agentId, allowedProjects: ["PROJ"], allowedTools: ["guard_whoami"], writeMode: "approve" };
+    const enabled = await handleAdmin(deps, { ...save, allowLabels: true });
+    assert.equal(enabled.type, "desk");
+    if (enabled.type !== "desk") throw new Error("policy save failed");
+    const enabledCard = enabled.desk.agents.find((card) => card.id === agentId);
+    assert.ok(enabledCard && enabledCard.policy.kind === "set");
+    assert.equal(enabledCard.policy.allowLabels, true);
+    const afterEnable = await store.getAgent(agentId);
+    assert.ok(afterEnable);
+    const enabledPolicy = await store.getPolicy(afterEnable.policy_id);
+    assert.ok(enabledPolicy);
+    assert.deepEqual(enabledPolicy.fieldAllowList, ["priority", "labels"]);
+    assert.deepEqual(enabledPolicy.rateLimit, original.rateLimit);
+    assert.equal(enabledPolicy.maxResults, original.maxResults);
+    assert.equal(enabledPolicy.injectionMode, original.injectionMode);
+
+    const count = (await store.listPolicies()).length;
+    await handleAdmin(deps, { ...save, allowLabels: true });
+    assert.equal((await store.listPolicies()).length, count);
+    await handleAdmin(deps, save); // Older clients omit the new property.
+    assert.equal((await store.listPolicies()).length, count);
+    const disabled = await handleAdmin(deps, { ...save, allowLabels: false });
+    assert.equal(disabled.type, "desk");
+    if (disabled.type !== "desk") throw new Error("policy save failed");
+    const disabledCard = disabled.desk.agents.find((card) => card.id === agentId);
+    assert.ok(disabledCard && disabledCard.policy.kind === "set");
+    assert.equal(disabledCard.policy.allowLabels, false);
+    const afterDisable = await store.getAgent(agentId);
+    assert.ok(afterDisable);
+    assert.deepEqual((await store.getPolicy(afterDisable.policy_id))?.fieldAllowList, ["priority"]);
+  });
+
+  it("rejects malformed labels settings and arbitrary field lists without changing policy", async () => {
+    const store = createMemoryStore();
+    const deps = depsFor(store);
+    for (const invalid of ["true", 1, null, ["labels"], {}]) {
+      const result = await handleAdmin(deps, { ...createCommand, allowLabels: invalid });
+      assert.equal(result.type, "rejected");
+    }
+    assert.equal((await store.listAgents()).length, 0);
+    assert.equal((await store.listPolicies()).length, 0);
+    const forbidden = await handleAdmin(deps, { ...createCommand, fieldAllowList: ["assignee"] });
+    assert.equal(forbidden.type, "rejected");
+    assert.equal((await store.listPolicies()).length, 0);
+
+    const created = await handleAdmin(deps, { ...createCommand, allowLabels: true });
+    assert.equal(created.type, "created");
+    if (created.type !== "created") throw new Error("agent creation failed");
+    const agentId = created.desk.agents[0]!.id;
+    const before = await store.getAgent(agentId);
+    const count = (await store.listPolicies()).length;
+    const rejected = await handleAdmin(deps, {
+      type: "savePolicy", agentId, allowedProjects: ["PROJ"],
+      allowedTools: ["guard_whoami"], writeMode: "approve", allowLabels: "false",
+    });
+    assert.equal(rejected.type, "rejected");
+    assert.equal((await store.getAgent(agentId))?.policy_id, before?.policy_id);
+    assert.equal((await store.listPolicies()).length, count);
+  });
+
   it("writes nothing when guard_whoami is missing", async () => {
     const store = createMemoryStore();
     const result = await handleAdmin(depsFor(store), {
