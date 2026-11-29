@@ -4,8 +4,15 @@
 - [x] Phase A: Frame.
 - [x] Phase B: Design the workflow.
 - [ ] Phase C: Run the loop.
+  - [x] Run the live adversarial matrix. All 54 cases passed with zero policy bypasses, including next-request denial after a real revocation. [Run results](../docs/evidence/phase8/complete-run/adversarial-results.json)
+  - [ ] Verify the persisted token hash with a live storage read.
 - [ ] Phase D: Keep the audit trail.
+  - [x] Save evidence of the pending and approved audit events for the live Jira comment. [Approval evidence](../docs/REQUIREMENTS_CHECK.md)
+  - [ ] Verify exact audit event counts, write before-and-after details, and agent, outcome, and date filters. Capture the rejected event in the admin tab.
 - [ ] Phase E: Verify and hand back.
+  - [x] Record the independent fresh-site install, passing smoke test, and successful comment approval. [Reviewer evidence](../docs/REQUIREMENTS_CHECK.md#independent-fresh-site-review)
+  - [ ] Confirm the setup time against the acceptance target. The reviewer reported approximately ten minutes with the Jira site, project, and issue prepared beforehand.
+  - [ ] Close the [remaining Phase 8 acceptance checks](../docs/REQUIREMENTS_CHECK.md#remaining-phase-8-gates).
 
 Done means every P0 acceptance line has live evidence, actual policy bypasses are zero across the named adversarial cases, and the independent reviewer completes README setup on a fresh site within ten minutes. A blocked reviewer or inaccessible site is not a pass.
 
