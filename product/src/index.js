@@ -1178,19 +1178,42 @@ async function handleCall(message, token, id, deps) {
       await keepAudit(deps.store, row(request, agent.id, "denied", "jira", id, false, writeAfter(parsed.call, agent.name)));
       return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
     }
-    try {
-      const result = await executeAllowed(parsed.call, agent, policy, deps.jira);
-      const target = { ...request, issueKey: request.issueKey ?? executedIssueKey(result) };
-      const after = completedWriteAfter(result, writeAfter(parsed.call, agent.name));
-      const saved2 = await keepAudit(deps.store, row(target, agent.id, "allowed", null, id, false, after, before));
-      if (!saved2) {
-        return toolResult(id, envelope("error", result.data, "Jira may have changed. The audit could not be confirmed."), true);
+    return deps.store.withAgentLock(agent.id, async () => {
+      const current = await resolveCallPolicy(deps.store, token);
+      if (current.kind === "deny") {
+        if (current.reason === "auth") {
+          await keepAudit(deps.store, row(request, "unknown", "auth_failed", "auth", id, false));
+          return rpcError(401, id, -32001, current.agentMessage);
+        }
+        await keepAudit(deps.store, row(request, agent.id, "denied", current.reason, id, false));
+        return toolResult(id, envelope("denied", {}, current.agentMessage), true);
       }
-      return toolResult(id, result, false);
-    } catch {
-      await keepAudit(deps.store, row(request, agent.id, "uncertain", "uncertain", id, false, writeAfter(parsed.call, agent.name), before));
-      return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-    }
+      if (current.agent.id !== agent.id) {
+        await keepAudit(deps.store, row(request, agent.id, "denied", "policy_changed", id, false));
+        return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+      }
+      const decision2 = decide(current.policy, request);
+      if (decision2.kind !== "allow") {
+        const reason = decision2.kind === "deny" ? decision2.reason : "policy_changed";
+        const message2 = decision2.kind === "deny" ? decision2.agentMessage : "This write now requires approval. Retry to submit it for approval.";
+        await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+        return toolResult(id, envelope("denied", {}, message2), true);
+      }
+      const proposed = writeAfter(parsed.call, current.agent.name);
+      try {
+        const result = await executeAllowed(parsed.call, current.agent, current.policy, deps.jira);
+        const target = { ...request, issueKey: request.issueKey ?? executedIssueKey(result) };
+        const after = completedWriteAfter(result, proposed);
+        const saved2 = await keepAudit(deps.store, row(target, agent.id, "allowed", null, id, false, after, before));
+        if (!saved2) {
+          return toolResult(id, envelope("error", result.data, "Jira may have changed. The audit could not be confirmed."), true);
+        }
+        return toolResult(id, result, false);
+      } catch {
+        await keepAudit(deps.store, row(request, agent.id, "uncertain", "uncertain", id, false, proposed, before));
+        return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
+      }
+    });
   }
   let fetched;
   try {

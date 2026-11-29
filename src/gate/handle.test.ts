@@ -4,6 +4,7 @@ import type { Json } from "../domain/records.ts";
 import type { GuardReason } from "../guard/untrusted.ts";
 import { nextCall } from "../policy/decide.ts";
 import { approvePending } from "../approval/queue.ts";
+import { revokeAgent } from "../auth/token.ts";
 import { createMemoryStore, type RecordStore } from "../storage/memory.ts";
 import { handleMcp, seedProofAgent, type CommentDocument, type JiraWork, type ProofSeed, type WebtriggerRequest } from "./handle.ts";
 
@@ -85,6 +86,36 @@ function structured(response: { body: string }): Record<string, unknown> {
 }
 
 describe("handleMcp", () => {
+  for (const during of ["quota check", "Jira read"]) {
+    it(`refuses an immediate write revoked during the ${during}`, async () => {
+      const store = createMemoryStore();
+      const { token, agentId } = await seed(store);
+      const consume = store.consumeRateLimit;
+      store.consumeRateLimit = async (...args) => {
+        const retry = await consume(...args);
+        if (during === "quota check") await revokeAgent(store, agentId);
+        return retry;
+      };
+      let writes = 0;
+      const jira = port({
+        async getIssue(key) {
+          if (during === "Jira read") await revokeAgent(store, agentId);
+          return { key, fields: { labels: ["before"] } };
+        },
+        async updateFields() {
+          writes += 1;
+        },
+      });
+      const response = await handleMcp(
+        call(token, 70, "jira_update_fields", { issueKey: "ALPHA-1", fields: { labels: ["after"] } }),
+        { store, jira },
+      );
+      assert.equal(response.statusCode, 401);
+      assert.equal(writes, 0);
+      assert.deepEqual((await store.listAudits()).map((event) => event.outcome), ["auth_failed"]);
+    });
+  }
+
   it("scopes search to ALPHA and drops a BETA issue the port returns", async () => {
     const store = createMemoryStore();
     const { token } = await seed(store);
