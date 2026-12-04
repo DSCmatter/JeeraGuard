@@ -37,6 +37,18 @@ describe("Rovo guarded issue read", () => {
     assert.equal(events[0]?.outcome, "allowed");
     assert.match(events[0]?.requestId ?? "", /^rovo:/);
   });
+  it("audits missing configuration without reading Jira and fails closed when audit fails", async () => {
+    const f = await fixture();
+    assert.equal(status(await rovoReadIssue({ issueKey: "ALPHA-1" }, undefined, "user", f, async () => true)), "denied");
+    assert.equal(status(await rovoReadIssue({ issueKey: "ALPHA-1" }, f.token, undefined, f, async () => true)), "denied");
+    const events = await f.store.listAudits();
+    assert.deepEqual(events.map((event) => event.reason), ["Rovo agent token missing", "Rovo user identity missing"]);
+    assert.ok(events.every((event) => event.outcome === "denied" && event.agentId === "unknown" && event.issueKey === null && event.requestId.startsWith("rovo:")));
+    assert.equal(f.calls(), 0);
+    const badStore: RecordStore = { ...f.store, appendAudit: async () => { throw new Error("audit unavailable"); } };
+    assert.equal(status(await rovoReadIssue({}, undefined, undefined, { store: badStore, jira: f.jira }, async () => true)), "error");
+    assert.equal(f.calls(), 0);
+  });
   it("denies another project before user or app Jira reads", async () => {
     const f = await fixture(); let userChecks = 0;
     const result = await rovoReadIssue({ issueKey: "BETA-1" }, f.token, "user", f, async () => { userChecks++; return true; });

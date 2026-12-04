@@ -10,6 +10,22 @@ export async function rovoReadIssue(
   canReadAsUser: (issueKey: string) => Promise<boolean>,
 ): Promise<unknown> {
   if (!configuredToken || !accountId) {
+    try {
+      await deps.store.appendAudit({
+        agentId: "unknown",
+        tool: "jira_get_issue",
+        issueKey: null,
+        project: null,
+        outcome: "denied",
+        reason: !configuredToken ? "Rovo agent token missing" : "Rovo user identity missing",
+        before: null,
+        after: null,
+        injectionFlagged: false,
+        requestId: `rovo:${randomUUID()}`,
+      });
+    } catch {
+      return { status: "error", message: "JiraGuard could not process this request." };
+    }
     return { status: "denied", message: "JiraGuard is not configured for this request." };
   }
   const issueKey = typeof input === "object" && input !== null && "issueKey" in input
