@@ -23,7 +23,8 @@ __export(handler_exports, {
   adminResolver: () => adminResolver,
   backfillIssueActivity: () => backfillIssueActivity,
   issueActivityResolver: () => issueActivityResolver,
-  mcpHandler: () => mcpHandler
+  mcpHandler: () => mcpHandler,
+  rovoReadHandler: () => rovoReadHandler
 });
 module.exports = __toCommonJS(handler_exports);
 var import_api = require("@forge/api");
@@ -2333,6 +2334,38 @@ async function issueActivity(store2, issueKey, mayView) {
   };
 }
 
+// src/rovo/read.ts
+var import_node_crypto2 = require("crypto");
+async function rovoReadIssue(input, configuredToken, accountId, deps, canReadAsUser) {
+  if (!configuredToken || !accountId) {
+    return { status: "denied", message: "JiraGuard is not configured for this request." };
+  }
+  const issueKey = typeof input === "object" && input !== null && "issueKey" in input ? input.issueKey : void 0;
+  const jira = {
+    ...deps.jira,
+    async getIssue(key, fields) {
+      if (!await canReadAsUser(key)) throw new Error("Issue unavailable");
+      return deps.jira.getIssue(key, fields);
+    }
+  };
+  try {
+    const response = await handleMcp({
+      method: "POST",
+      headers: { authorization: [`Bearer ${configuredToken}`] },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: `rovo:${(0, import_node_crypto2.randomUUID)()}`,
+        method: "tools/call",
+        params: { name: "jira_get_issue", arguments: { issueKey } }
+      })
+    }, { ...deps, jira });
+    const payload = JSON.parse(response.body);
+    return payload.result?.structuredContent ?? { status: "denied", message: "JiraGuard could not process this request." };
+  } catch {
+    return { status: "error", message: "JiraGuard could not process this request." };
+  }
+}
+
 // src/jira/cloud.ts
 var PAGE_SIZE = 100;
 var MAX_WALKS = 21;
@@ -2547,7 +2580,7 @@ async function ensureProofAgent(store2, spec) {
 }
 
 // src/storage/kvs.ts
-var import_node_crypto2 = require("crypto");
+var import_node_crypto3 = require("crypto");
 var AGENTS = "index:agents";
 var POLICIES = "index:policies";
 var RECENT = "index:audit-recent";
@@ -2734,7 +2767,7 @@ function createKvsStore(kv) {
         decidedBy,
         decidedAt: (/* @__PURE__ */ new Date()).toISOString()
       };
-      const eventId = `evt_${(0, import_node_crypto2.createHash)("sha256").update(id).digest("hex").slice(0, 32)}`;
+      const eventId = `evt_${(0, import_node_crypto3.createHash)("sha256").update(id).digest("hex").slice(0, 32)}`;
       const event = { ...auditFrom(audit2), id: eventId };
       await withLock(kv, `lock:${RECENT}`, async () => {
         const entries = [
@@ -2777,7 +2810,7 @@ function createKvsStore(kv) {
   };
 }
 function newId(prefix) {
-  return `${prefix}_${(0, import_node_crypto2.randomBytes)(8).toString("hex")}`;
+  return `${prefix}_${(0, import_node_crypto3.randomBytes)(8).toString("hex")}`;
 }
 function agentKey(id) {
   return `agent:${id}`;
@@ -2906,7 +2939,7 @@ async function addId(kv, index, id) {
   });
 }
 async function withLock(kv, lock, body, ttlMs = LOCK_TTL_MS) {
-  const owner = (0, import_node_crypto2.randomBytes)(8).toString("hex");
+  const owner = (0, import_node_crypto3.randomBytes)(8).toString("hex");
   const deadline = Date.now() + LOCK_WAIT_MS;
   for (; ; ) {
     if (await kv.acquireLock(lock, owner, ttlMs)) {
@@ -3065,6 +3098,29 @@ async function mcpHandler(request) {
   }
   return handleMcp(request, { store, jira: createCloudJira(requestJira) });
 }
+async function rovoReadHandler(payload, context) {
+  return rovoReadIssue(
+    payload,
+    process.env.JIRAGUARD_ROVO_AGENT_TOKEN,
+    context?.principal?.accountId,
+    { store, jira: createCloudJira(requestJiraAsUser) },
+    async () => true
+  );
+}
+async function requestJiraAsUser(path) {
+  const withFields = /^\/issue\/([^/]+)\?fields=(.+)$/.exec(path);
+  if (withFields) {
+    const issueKey = decodeURIComponent(withFields[1]);
+    const fields = decodeURIComponent(withFields[2]);
+    return (0, import_api.asUser)().requestJira(import_api.route`/rest/api/3/issue/${issueKey}?fields=${fields}`, { headers: { Accept: "application/json" } });
+  }
+  const issue = /^\/issue\/([^/]+)$/.exec(path);
+  if (issue) {
+    const issueKey = decodeURIComponent(issue[1]);
+    return (0, import_api.asUser)().requestJira(import_api.route`/rest/api/3/issue/${issueKey}`, { headers: { Accept: "application/json" } });
+  }
+  throw new Error("unsupported Jira user read");
+}
 var adminResolver = (0, import_resolver.makeResolver)({
   async run(request) {
     if (!await callerIsAdmin()) {
@@ -3161,5 +3217,6 @@ async function requestJira(path, init) {
   adminResolver,
   backfillIssueActivity,
   issueActivityResolver,
-  mcpHandler
+  mcpHandler,
+  rovoReadHandler
 });
