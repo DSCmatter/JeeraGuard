@@ -933,25 +933,30 @@ async function handleCall(
     await keepAudit(deps.store, row(request, agent.id, "denied", "jira", id, false));
     return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
   }
-  const shown = withGuard(parsed.call, fetched, policy.injectionMode);
-  const saved = await keepAudit(
-    deps.store,
-    row(
-      request,
-      agent.id,
-      "allowed",
-      null,
-      id,
-      shown.guard.flagged,
-      null,
-      null,
-      injectionCodesFrom(shown.guard.reasons.map((reason) => reason.code)),
-    ),
-  );
-  if (!saved) {
-    return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-  }
-  return toolResult(id, shown, false);
+  return deps.store.withAgentLock(agent.id, async () => {
+    const current = await resolveCallPolicy(deps.store, token);
+    if (current.kind === "deny" || current.agent.id !== agent.id) {
+      const reason = current.kind === "deny" ? current.reason : "policy_changed";
+      await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+      return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+    }
+    const decision = decide(current.policy, request);
+    if (decision.kind !== "allow") {
+      const reason = decision.kind === "deny" ? decision.reason : "policy_changed";
+      await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+      return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+    }
+    const shown = withGuard(parsed.call, fetched, current.policy.injectionMode);
+    const saved = await keepAudit(
+      deps.store,
+      row(request, agent.id, "allowed", null, id, shown.guard.flagged, null, null,
+        injectionCodesFrom(shown.guard.reasons.map((reason) => reason.code))),
+    );
+    if (!saved) {
+      return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
+    }
+    return toolResult(id, shown, false);
+  });
 }
 
 async function listResponse(store: RecordStore, agent: AgentRecord, token: string, id: RpcId): Promise<WebtriggerResponse> {

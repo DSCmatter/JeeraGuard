@@ -49,6 +49,22 @@ describe("Rovo guarded issue read", () => {
     assert.equal(status(await rovoReadIssue({}, undefined, undefined, { store: badStore, jira: f.jira }, async () => true)), "error");
     assert.equal(f.calls(), 0);
   });
+  it("withholds a Jira read if its agent is revoked while Jira is responding", async () => {
+    const f = await fixture();
+    const jira: JiraWork = {
+      ...f.jira,
+      async getIssue(key) {
+        await revokeAgent(f.store, f.agentId);
+        return { key, fields: { summary: "private issue text" } };
+      },
+    };
+    const result = await rovoReadIssue(
+      { issueKey: "ALPHA-1" }, f.token, "user", { store: f.store, jira }, async () => true,
+    );
+    assert.equal(status(result), "denied");
+    assert.doesNotMatch(JSON.stringify(result), /private issue text/);
+    assert.equal((await f.store.listAudits())[0]?.outcome, "denied");
+  });
   it("denies another project before user or app Jira reads", async () => {
     const f = await fixture(); let userChecks = 0;
     const result = await rovoReadIssue({ issueKey: "BETA-1" }, f.token, "user", f, async () => { userChecks++; return true; });

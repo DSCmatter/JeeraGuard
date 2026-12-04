@@ -1136,7 +1136,7 @@ async function handleCall(message, token, id, deps) {
     }
     const diff = diffWithBefore(call, decision.diff, before);
     const projected = projectPending(call, issueKey, diff, before, policy.injectionMode);
-    const saved2 = await keepAudit(
+    const saved = await keepAudit(
       deps.store,
       row(
         request,
@@ -1150,7 +1150,7 @@ async function handleCall(message, token, id, deps) {
         injectionCodesFrom(projected.reasons.map((reason) => reason.code))
       )
     );
-    if (!saved2) {
+    if (!saved) {
       return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
     }
     const action = await deps.store.createPending({
@@ -1205,8 +1205,8 @@ async function handleCall(message, token, id, deps) {
         const result = await executeAllowed(parsed.call, current.agent, current.policy, deps.jira);
         const target = { ...request, issueKey: request.issueKey ?? executedIssueKey(result) };
         const after = completedWriteAfter(result, proposed);
-        const saved2 = await keepAudit(deps.store, row(target, agent.id, "allowed", null, id, false, after, before));
-        if (!saved2) {
+        const saved = await keepAudit(deps.store, row(target, agent.id, "allowed", null, id, false, after, before));
+        if (!saved) {
           return toolResult(id, envelope("error", result.data, "Jira may have changed. The audit could not be confirmed."), true);
         }
         return toolResult(id, result, false);
@@ -1223,25 +1223,39 @@ async function handleCall(message, token, id, deps) {
     await keepAudit(deps.store, row(request, agent.id, "denied", "jira", id, false));
     return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
   }
-  const shown = withGuard(parsed.call, fetched, policy.injectionMode);
-  const saved = await keepAudit(
-    deps.store,
-    row(
-      request,
-      agent.id,
-      "allowed",
-      null,
-      id,
-      shown.guard.flagged,
-      null,
-      null,
-      injectionCodesFrom(shown.guard.reasons.map((reason) => reason.code))
-    )
-  );
-  if (!saved) {
-    return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
-  }
-  return toolResult(id, shown, false);
+  return deps.store.withAgentLock(agent.id, async () => {
+    const current = await resolveCallPolicy(deps.store, token);
+    if (current.kind === "deny" || current.agent.id !== agent.id) {
+      const reason = current.kind === "deny" ? current.reason : "policy_changed";
+      await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+      return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+    }
+    const decision2 = decide(current.policy, request);
+    if (decision2.kind !== "allow") {
+      const reason = decision2.kind === "deny" ? decision2.reason : "policy_changed";
+      await keepAudit(deps.store, row(request, agent.id, "denied", reason, id, false));
+      return toolResult(id, envelope("denied", {}, FAIL_CLOSED), true);
+    }
+    const shown = withGuard(parsed.call, fetched, current.policy.injectionMode);
+    const saved = await keepAudit(
+      deps.store,
+      row(
+        request,
+        agent.id,
+        "allowed",
+        null,
+        id,
+        shown.guard.flagged,
+        null,
+        null,
+        injectionCodesFrom(shown.guard.reasons.map((reason) => reason.code))
+      )
+    );
+    if (!saved) {
+      return toolResult(id, envelope("error", {}, FAIL_CLOSED), true);
+    }
+    return toolResult(id, shown, false);
+  });
 }
 async function listResponse(store2, agent, token, id) {
   const policy = await store2.getPolicy(agent.policy_id);
