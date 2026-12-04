@@ -4,6 +4,7 @@ import { Filter, FilterConditions, ForgeKvsAPIError, kvs, WhereConditions } from
 import { handleAdmin, parseAccountId } from "../admin/desk.ts";
 import { issueActivity } from "../admin/issue-activity.ts";
 import { handleMcp, type WebtriggerRequest, type WebtriggerResponse } from "../gate/handle.ts";
+import { rovoReadIssue } from "../rovo/read.ts";
 import { createCloudJira, type JiraHttp } from "../jira/cloud.ts";
 import { ensureProofAgent } from "./proof.ts";
 import { createKvsStore } from "../storage/kvs.ts";
@@ -117,6 +118,37 @@ export async function mcpHandler(request: WebtriggerRequest): Promise<Webtrigger
   return handleMcp(request, { store, jira: createCloudJira(requestJira) });
 }
 
+// Rovo uses a server-configured agent token and the invoking user's Jira access.
+export async function rovoReadHandler(
+  payload: unknown,
+  context: { principal?: { accountId?: string } },
+): Promise<unknown> {
+
+  return rovoReadIssue(
+    payload,
+    process.env.JIRAGUARD_ROVO_AGENT_TOKEN,
+    context?.principal?.accountId,
+    { store, jira: createCloudJira(requestJiraAsUser) },
+    async () => true,
+  );
+}
+
+// Read the actual result as the invoking user, not as the more privileged app.
+async function requestJiraAsUser(path: string): Promise<JiraHttp> {
+  const withFields = /^\/issue\/([^/]+)\?fields=(.+)$/.exec(path);
+  if (withFields) {
+    const issueKey = decodeURIComponent(withFields[1]);
+    const fields = decodeURIComponent(withFields[2]);
+    return asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=${fields}`, { headers: { Accept: "application/json" } });
+  }
+  const issue = /^\/issue\/([^/]+)$/.exec(path);
+  if (issue) {
+    const issueKey = decodeURIComponent(issue[1]);
+    return asUser().requestJira(route`/rest/api/3/issue/${issueKey}`, { headers: { Accept: "application/json" } });
+  }
+  throw new Error("unsupported Jira user read");
+}
+
 export const adminResolver = makeResolver({
   async run(request: Request) {
     if (!(await callerIsAdmin())) {
@@ -215,3 +247,4 @@ async function requestJira(path: string, init?: { method?: string; body?: unknow
   }
   throw new Error("unsupported jira path");
 }
+

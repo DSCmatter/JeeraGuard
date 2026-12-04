@@ -124,6 +124,24 @@ The banner message `Choose at least one project` means the submit had no project
 
 `guard_whoami` reports the effective policy. Use it to confirm which projects and tools the agent really has.
 
+### Configure Rovo
+
+On the target Jira site, create a JiraGuard agent with `guard_whoami`
+and `jira_get_issue` enabled. Restrict its policy to the intended projects.
+
+From `product/`, set `JIRAGUARD_ROVO_AGENT_TOKEN` as an encrypted Forge
+variable for the development environment. Use the secret-input method
+shown by `forge variables set --help`; don't put the token in shell
+history or source control. Run `npm run deploy` after setting it.
+
+Select JiraGuard Reader in Rovo Chat and ask it to read an allowed issue.
+Revoking the JiraGuard agent stops subsequent reads.
+
+Agent records are scoped to an installation, while the configured token is
+shared across installations of the same Forge app environment. A token
+created on one site doesn't create an agent on another. Use a separate app
+or environment for each site.
+
 ### 7. Make sure there is an issue to read
 
 The smoke test searches the first allowed project. If that project has no issues, create a test issue in Jira and note its key. A key looks like `SPIKE-1`.
