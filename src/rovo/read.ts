@@ -1,0 +1,37 @@
+import { randomUUID } from "node:crypto";
+import { handleMcp, type GateDeps } from "../gate/handle.ts";
+
+// The token is supplied only by server-side configuration, never by the model.
+export async function rovoReadIssue(
+  input: unknown,
+  configuredToken: string | undefined,
+  accountId: string | undefined,
+  deps: GateDeps,
+  canReadAsUser: (issueKey: string) => Promise<boolean>,
+): Promise<unknown> {
+  if (!configuredToken || !accountId) {
+    return { status: "denied", message: "JiraGuard is not configured for this request." };
+  }
+  const issueKey = typeof input === "object" && input !== null && "issueKey" in input
+    ? (input as { issueKey?: unknown }).issueKey : undefined;
+  // The JiraGuard policy and validation run before this wrapper calls Jira.
+  const jira = {
+    ...deps.jira,
+    async getIssue(key: string, fields: string[]) {
+      if (!(await canReadAsUser(key))) throw new Error("Issue unavailable");
+      return deps.jira.getIssue(key, fields);
+    },
+  };
+  try {
+    const response = await handleMcp({
+      method: "POST",
+      headers: { authorization: [`Bearer ${configuredToken}`] },
+      body: JSON.stringify({ jsonrpc: "2.0", id: `rovo:${randomUUID()}`, method: "tools/call",
+        params: { name: "jira_get_issue", arguments: { issueKey } } }),
+    }, { ...deps, jira });
+    const payload = JSON.parse(response.body) as { result?: { structuredContent?: unknown }; error?: unknown };
+    return payload.result?.structuredContent ?? { status: "denied", message: "JiraGuard could not process this request." };
+  } catch {
+    return { status: "error", message: "JiraGuard could not process this request." };
+  }
+}
