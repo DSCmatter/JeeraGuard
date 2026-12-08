@@ -1,10 +1,12 @@
 site_name: JeeraGuard
-site_description: Privacy policy and terms of service for JeeraGuard
-site_url: https://dscmatter.github.io/JiraGuard/
-repo_url: https://github.com/DSCmatter/JiraGuard
+site_description: User guides, developer setup, and legal policies for JeeraGuard
+site_url: https://dscmatter.me/JeeraGuard/
+repo_url: https://github.com/DSCmatter/JeeraGuard
 
 theme:
   name: material
+  logo: assets/jeeraguard-icon.png
+  favicon: assets/jeeraguard-icon.png
   features:
     - navigation.top
     - content.code.copy
@@ -27,6 +29,8 @@ extra_css:
 
 nav:
   - Home: index.md
+  - User guide: user-guide.md
+  - Developer guide: developer-guide.md
   - Privacy policy: privacy.md
   - Terms of service: terms.md
 
