@@ -92,7 +92,13 @@ export default function App() {
       pending.current = true;
       setLocked(true);
       try {
-        const result = await invoke("run", command);
+        let result;
+        try {
+          result = await invoke("run", command);
+        } catch {
+          setNotice("The page could not reach JeeraGuard.");
+          return;
+        }
         if (result?.type === "export") {
           downloadAudit(result.format, result.content);
           setNotice(null);
@@ -110,7 +116,9 @@ export default function App() {
         }
         accept(result);
       } catch {
-        setNotice("The page could not reach JeeraGuard.");
+        setNotice(command.type === "exportAudit"
+          ? "The page could not download the audit export."
+          : "The page could not process JeeraGuard's response.");
       } finally {
         pending.current = false;
         setLocked(false);

@@ -1686,6 +1686,13 @@ async function approveClaimed(store2, jira, action, decidedBy) {
       console.error("Approval completion storage failed", action.id);
     }
   }
+  try {
+    if (await store2.finishPending(action.id, "uncertain", decidedBy)) {
+      await store2.appendAudit({ ...completion, outcome: "uncertain", reason: "completion_failed" });
+    }
+  } catch {
+    console.error("Approval recovery storage failed", action.id);
+  }
   return { ok: false, reason: "Jira applied this write, but JeeraGuard could not confirm the completion audit. Check Jira and the audit log." };
 }
 async function rejectPending(store2, actionId, decidedBy) {
