@@ -25,8 +25,8 @@ so it was not used to close any gate.
 
 ## 1a. Creating agents and obtaining tokens
 
-All agent management happens in the JiraGuard app's **Agents** tab (reachable from Jira →
-Apps → JiraGuard). The page has an **Endpoint URL** field at the top; that value is
+All agent management happens in the JeeraGuard app's **Agents** tab (reachable from Jira →
+Apps → JeeraGuard). The page has an **Endpoint URL** field at the top; that value is
 `JIRAGUARD_ENDPOINT`.
 
 To create an agent and get its token:

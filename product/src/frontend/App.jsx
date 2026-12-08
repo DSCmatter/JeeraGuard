@@ -110,7 +110,7 @@ export default function App() {
         }
         accept(result);
       } catch {
-        setNotice("The page could not reach JiraGuard.");
+        setNotice("The page could not reach JeeraGuard.");
       } finally {
         pending.current = false;
         setLocked(false);
@@ -188,7 +188,7 @@ export default function App() {
 
   return (
     <div className="page" aria-busy={locked}>
-      <h1 className="page-title">JiraGuard</h1>
+      <h1 className="page-title">JeeraGuard</h1>
       {notice ? (
         <p className="notice notice-error" role="alert">
           {notice}
@@ -217,7 +217,7 @@ export default function App() {
       ) : null}
       {desk ? (
         <div className="tabs">
-          <div className="tablist" role="tablist" aria-label="JiraGuard sections">
+          <div className="tablist" role="tablist" aria-label="JeeraGuard sections">
             {TABS.map((label, index) => (
               <button
                 key={label}
@@ -559,7 +559,7 @@ export default function App() {
         </div>
       ) : (
         <div className="stack">
-          <p>Loading JiraGuard.</p>
+          <p>Loading JeeraGuard.</p>
           <div className="actions">
             <button
               type="button"
@@ -737,7 +737,7 @@ function downloadAudit(format, content) {
   const url = globalThis.URL.createObjectURL(new globalThis.Blob([content], { type: `${type};charset=utf-8` }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = `jiraguard-audit.${format}`;
+  link.download = `jeeraguard-audit.${format}`;
   document.body.append(link);
   link.click();
   link.remove();

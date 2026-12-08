@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Manual smoke test for the deployed JiraGuard MCP endpoint.
+// Manual smoke test for the deployed JeeraGuard MCP endpoint.
 //
 // Usage:
 //   node scripts/mcp-smoke.mjs <endpointUrl> <token> [issueKey]
 //   node scripts/mcp-smoke.mjs            (reads JIRAGUARD_ENDPOINT, JIRAGUARD_TOKEN, JIRAGUARD_ISSUE)
 //
-// endpointUrl is the Endpoint URL field on the JiraGuard Agents tab.
+// endpointUrl is the Endpoint URL field on the JeeraGuard Agents tab.
 // token is shown once when you create an agent.
 // issueKey is optional. Without it the write and read-one tests are skipped
 // and only the protocol, whoami, search and auth tests run.
@@ -101,7 +101,7 @@ if (issueKey) {
       "tools/call jira_add_comment",
       await rpc("tools/call", {
         name: "jira_add_comment",
-        arguments: { issueKey, body: "JiraGuard smoke test comment. Safe to delete." },
+        arguments: { issueKey, body: "JeeraGuard smoke test comment. Safe to delete." },
       }),
     );
   }

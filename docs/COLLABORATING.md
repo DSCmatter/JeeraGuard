@@ -1,4 +1,4 @@
-# Join the JiraGuard repo
+# Join the JeeraGuard repo
 
 After this guide you can clone the repo, call the deployed spike, and start Phase 4 without repeating Phase 0 through Phase 3.
 
@@ -11,7 +11,7 @@ Deadline for the Codegeist submission is 22 Dec 2026, 12:00 PST. Aim to have the
 Ask the repo owner for all three of these before you deploy.
 
 1. Write access to [DSCmatter/JiraGuard](https://github.com/DSCmatter/JiraGuard).
-2. Membership in the Forge developer space named JiraGuard. `forge deploy` fails without it.
+2. Membership in the Forge developer space that owns JeeraGuard. `forge deploy` fails without it.
 3. Admin on the Jira site `jiraguard.atlassian.net`, if you will install or upgrade the app.
 
 Install the Forge CLI and log in with your own Atlassian account.
@@ -84,7 +84,7 @@ If the deploy asks you to approve a major version, stop and tell the owner. A sc
 
 If you rotate the spike token, generate a new random token, put only its SHA-256 hex digest in `TOKEN_HASH` in `src/index.js`, store the raw token in `.spike-token`, deploy, and send the new raw token to the other person in a private channel.
 
-Phase 3 and later work continue in the repo-root layout [PLAN.md](../PLAN.md) describes. `src/domain`, `src/storage`, `src/auth`, and `src/policy` are already there. The spike manifest already has an app id. A new product app needs its own `forge create` in the JiraGuard developer space, using a template that exists today. `webtrigger` exists. `hello-world` does not. This space rejects personal apps, so omit `--personal`.
+Phase 3 and later work continue in the repo-root layout [PLAN.md](../PLAN.md) describes. `src/domain`, `src/storage`, `src/auth`, and `src/policy` are already there. The spike manifest already has an app id. A new product app needs its own `forge create` in that developer space, using a template that exists today. `webtrigger` exists. `hello-world` does not. This space rejects personal apps, so omit `--personal`.
 
 ## Keep secrets out of git
 

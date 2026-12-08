@@ -8,7 +8,7 @@ export default function IssueActivity() {
     let active = true;
     void invoke("loadIssueActivity").then(
       (result) => { if (active) setActivity(result); },
-      () => { if (active) setActivity({ error: "JiraGuard could not load activity for this issue." }); },
+      () => { if (active) setActivity({ error: "JeeraGuard could not load activity for this issue." }); },
     );
     return () => { active = false; };
   }, []);

@@ -1,10 +1,10 @@
-# JiraGuard Architecture
+# JeeraGuard Architecture
 
 > Status: Draft. The 4 Nov 2026 spike measured hosting, `asApp()` attribution, and storage. Phase 1 records and the in-memory store match section 4. Phase 2 `decide` is `src/policy/decide.ts`. The product Forge app, its entity indexes, the admin page, and the Jira tools are not built. Items still marked **[VERIFY]** were not exercised.
 
 ## 1. Context and Goals
 
-AI agents reach Jira through MCP. JiraGuard is a Forge app that sits between agents and Jira and enforces per-agent policy, human approval, content scanning and auditing. Everything runs on Forge (no external servers), which keeps data inside Atlassian's boundary and simplifies the security story.
+AI agents reach Jira through MCP. JeeraGuard is a Forge app that sits between agents and Jira and enforces per-agent policy, human approval, content scanning and auditing. Everything runs on Forge (no external servers), which keeps data inside Atlassian's boundary and simplifies the security story.
 
 **Design goals:** least privilege, deterministic and explainable policy, complete audit, fail closed, small enough to finish in ~7 weeks.
 
@@ -15,7 +15,7 @@ AI agents reach Jira through MCP. JiraGuard is a Forge app that sits between age
         │  HTTPS, JSON-RPC (Streamable HTTP, stateless)
         │  Authorization: Bearer <agent token>
         ▼
- ┌───────────────────────── Forge app: JiraGuard ─────────────────────────┐
+ ┌───────────────────────── Forge app: JeeraGuard ────────────────────────┐
  │ MCP endpoint (webtrigger, measured)                                    │
  │   1. authenticate token → agent                                        │
  │   2. policy engine   → allow / deny / needs_approval                   │
@@ -51,7 +51,7 @@ Fail closed: if policy or audit storage cannot be read/written, the call is deni
 | D1 | Run entirely on Forge | Data stays in Atlassian; matches hackathon requirement; no infra to run | Webtrigger runtime limit is 55 seconds in the Forge invocation docs. This spike did not run a function until the platform stopped it. A JSON body of about 6 MB returned HTTP 413 Payload Too Large. The docs cap a request payload at 5 MB. |
 | D2 | Stateless JSON over HTTP (no sessions/streaming) | Simplest to host on a serverless runtime; recommended for remote MCP servers | No server-initiated notifications |
 | D3 | Per-agent bearer tokens, stored as SHA-256 hashes, shown once | Individual identity and instant revocation | Token handling is on the admin/dev; no OAuth per human in v1 |
-| D4 | Jira calls made with `asApp()` | A webtrigger has no Atlassian user. On 4 Nov 2026 `asApp()` created SPIKE-1 and a comment on jiraguard.atlassian.net. The comment author was `jiraguard-spike` with `accountType` `app`. | Jira's own history attributes changes to the app. **Mitigation:** JiraGuard audit log is the source of truth; writes can append "via agent <name>" attribution |
+| D4 | Jira calls made with `asApp()` | A webtrigger has no Atlassian user. On 4 Nov 2026 `asApp()` created SPIKE-1 and a comment on jiraguard.atlassian.net. The comment author was `jiraguard-spike` with `accountType` `app`. | Jira's own history attributes changes to the app. **Mitigation:** JeeraGuard audit log is the source of truth; writes can append "via agent <name>" attribution |
 | D5 | Deterministic policy (allow-lists, modes) rather than LLM judging | Explainable, testable, cannot be talked out of a decision | Less flexible than semantic rules |
 | D6 | Heuristic injection scanner with three modes (annotate/redact/block) | Visible, configurable risk reduction | Not a guarantee; attackers can evade patterns |
 | D7 | Policy narrows, never widens, the app's scopes | App scopes are the ceiling set at install | App must request broad enough scopes; admin consent screen shows them |
@@ -126,7 +126,7 @@ modules:
       function: mcp-handler
   jira:adminPage:
     - key: jiraguard-admin
-      title: JiraGuard
+      title: JeeraGuard
       function: admin-resolver
   scheduledTrigger:          # P1
     - key: anomaly-sweep

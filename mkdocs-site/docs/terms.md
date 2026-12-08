@@ -1,11 +1,11 @@
 # Terms of service
 
-These terms govern the use of JiraGuard on a Jira Cloud site. JiraGuard is operated by
+These terms govern the use of JeeraGuard on a Jira Cloud site. JeeraGuard is operated by
 Vasant Mogia, Psionics. Questions can be sent to vasant.mogia@pisionics.tech.
 
 ## Description of the service
 
-JiraGuard provides a way for AI agents to read Jira issues and propose writes under a site
+JeeraGuard provides a way for AI agents to read Jira issues and propose writes under a site
 administrator's policy. It checks each call against the agent's allowed projects and tools,
 can hold writes for approval, and records outcomes in an audit log.
 
@@ -23,7 +23,7 @@ revoke the old one.
 
 ## Acceptable use
 
-JiraGuard must not be used to bypass an organization's access controls or to process data
+JeeraGuard must not be used to bypass an organization's access controls or to process data
 that the site administrator is not authorized to handle. Agents must be configured with the
 minimum projects and tools needed for their purpose.
 
@@ -34,7 +34,7 @@ or suspend the app if necessary.
 
 ## Third-party terms
 
-Use of JiraGuard is also subject to the Atlassian Cloud terms and the Atlassian Marketplace
+Use of JeeraGuard is also subject to the Atlassian Cloud terms and the Atlassian Marketplace
 terms that apply to the site and to Forge apps. Nothing in these terms overrides those
 terms.
 

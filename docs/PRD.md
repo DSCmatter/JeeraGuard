@@ -1,4 +1,4 @@
-# PRD: JiraGuard — a Governed MCP Server for Jira
+# PRD: JeeraGuard — a Governed MCP Server for Jira
 
 > Working title. Codegeist 2026 submission, category: Apps for Software Teams. Primary bonus target: Best app with Atlassian MCP.
 > Status: Draft v0.1 · Deadline: Dec 22, 2026, 12:00pm PST
@@ -20,7 +20,7 @@ Jira admins have no per-agent permissions, no approval step for risky writes, an
 
 ## 3. Non-Goals
 
-- **Not a general Jira client or replacement for Atlassian's Rovo MCP server.** JiraGuard is the governance layer; breadth of tools is secondary.
+- **Not a general Jira client or replacement for Atlassian's Rovo MCP server.** JeeraGuard is the governance layer; breadth of tools is secondary.
 - **No guarantee of injection prevention.** Detection is heuristic. We reduce risk and make it visible; we do not claim to eliminate it.
 - **No Confluence/Bitbucket tools in v1.** Jira only, to keep scope shippable.
 - **No cross-site or multi-tenant SaaS backend.** Everything runs on Forge; no external servers.

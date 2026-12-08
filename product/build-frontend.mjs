@@ -36,7 +36,7 @@ writeFileSync(
     "  <head>",
     '    <meta charset="utf-8" />',
     '    <meta name="viewport" content="width=device-width, initial-scale=1" />',
-    "    <title>JiraGuard</title>",
+    "    <title>JeeraGuard</title>",
     '    <link rel="stylesheet" href="./guard.css" />',
     "  </head>",
     "  <body>",

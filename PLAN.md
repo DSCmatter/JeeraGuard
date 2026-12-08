@@ -1,4 +1,4 @@
-# PLAN: Build JiraGuard
+# PLAN: Build JeeraGuard
 
 An agent implements this repository by finishing Phases 0–11 in order. Start a phase only after the previous phase's completion criterion is true. The Marketplace track sits beside those phases; its completion does not gate Phase 1. Leave `npm test` green at the end of every phase.
 

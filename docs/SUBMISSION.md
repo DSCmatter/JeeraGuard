@@ -16,16 +16,16 @@ Deadline: **Dec 22, 2026, 12:00pm PST**. Aim to submit by Dec 19.
 
 ## Short Description (draft)
 
-JiraGuard is a Forge-hosted MCP server that lets teams connect AI agents to Jira safely: every agent gets its own token and policy, risky writes wait for human approval, issue text is scanned for prompt injection, and every action is audited.
+JeeraGuard is a Forge-hosted MCP server that lets teams connect AI agents to Jira safely: every agent gets its own token and policy, risky writes wait for human approval, issue text is scanned for prompt injection, and every action is audited.
 
 ## Technology Explanation (draft)
 
-JiraGuard is built entirely on Forge and integrates with Jira through its REST API. It exposes an MCP server from the Forge app so any MCP client can connect. A policy engine enforces per-agent project, tool, and field limits. An approval queue holds risky writes. A content guard marks and scans untrusted issue text. An append-only audit log in Forge storage records each call with before and after values. The admin experience is a Jira admin page. The week-1 spike confirmed the MCP endpoint is a Forge webtrigger. The product app is not deployed. See ARCHITECTURE section 10.
+JeeraGuard is built entirely on Forge and integrates with Jira through its REST API. It exposes an MCP server from the Forge app so any MCP client can connect. A policy engine enforces per-agent project, tool, and field limits. An approval queue holds risky writes. A content guard marks and scans untrusted issue text. An append-only audit log in Forge storage records each call with before and after values. The admin experience is a Jira admin page. The week-1 spike confirmed the MCP endpoint is a Forge webtrigger. The product app is not deployed. See ARCHITECTURE section 10.
 
 ## Instructions for Judges (draft)
 
 1. Open the install link and install on your Jira site.
-2. Go to Apps → JiraGuard → Agents → Create agent (policy preset: "Triager, approve writes").
+2. Go to Apps → JeeraGuard → Agents → Create agent (policy preset: "Triager, approve writes").
 3. Copy the token and endpoint into an MCP client (or MCP Inspector).
 4. Call `guard_whoami`, then `jira_search_issues` on the seeded project.
 5. Ask the agent to transition an issue; see it held in **Approvals**; approve and watch it apply in **Audit**.
@@ -49,7 +49,7 @@ Tip: rehearse with seeded data so every beat works on the first take. Record a b
 
 ## Judging Criteria Mapping
 
-| Criterion (20% each) | How JiraGuard addresses it |
+| Criterion (20% each) | How JeeraGuard addresses it |
 |---|---|
 | Technological Implementation | Forge-hosted MCP endpoint, policy engine, approval flow, storage, admin UI, Jira REST integration |
 | Design | Clear admin page, diff-based approvals, readable audit timeline, actionable error messages |

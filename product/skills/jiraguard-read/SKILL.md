@@ -1,6 +1,6 @@
 ---
 name: jiraguard-read
-description: Read a Jira issue through JiraGuard when a user asks about a specific issue.
+description: Read a Jira issue through JeeraGuard when a user asks about a specific issue.
 allowed-tools: jiraguard-read-issue
 ---
 

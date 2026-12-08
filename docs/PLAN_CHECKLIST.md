@@ -1,4 +1,4 @@
-# JiraGuard plan checklist
+# JeeraGuard plan checklist
 
 Checked against [PLAN.md](../PLAN.md) on 30 Nov 2026. A checked implementation item can rely on local tests. Phase completion boxes require the evidence specified in the plan. An unchecked item names the missing work or evidence.
 

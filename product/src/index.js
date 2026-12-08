@@ -1686,7 +1686,7 @@ async function approveClaimed(store2, jira, action, decidedBy) {
       console.error("Approval completion storage failed", action.id);
     }
   }
-  return { ok: false, reason: "Jira applied this write, but JiraGuard could not confirm the completion audit. Check Jira and the audit log." };
+  return { ok: false, reason: "Jira applied this write, but JeeraGuard could not confirm the completion audit. Check Jira and the audit log." };
 }
 async function rejectPending(store2, actionId, decidedBy) {
   const action = await store2.claimPending(actionId);
@@ -2330,7 +2330,7 @@ function toAuditCard(event, agentName) {
 // src/admin/issue-activity.ts
 async function issueActivity(store2, issueKey, mayView) {
   if (!isActivityIssueKey(issueKey) || !await mayView(issueKey)) {
-    return { error: "JiraGuard could not load activity for this issue." };
+    return { error: "JeeraGuard could not load activity for this issue." };
   }
   const events = await store2.recentIssueActivity(issueKey);
   const ids = new Set(events.map((event) => event.agentId));
@@ -2366,9 +2366,9 @@ async function rovoReadIssue(input, configuredToken, accountId, deps, canReadAsU
         requestId: `rovo:${(0, import_node_crypto2.randomUUID)()}`
       });
     } catch {
-      return { status: "error", message: "JiraGuard could not process this request." };
+      return { status: "error", message: "JeeraGuard could not process this request." };
     }
-    return { status: "denied", message: "JiraGuard is not configured for this request." };
+    return { status: "denied", message: "JeeraGuard is not configured for this request." };
   }
   const issueKey = typeof input === "object" && input !== null && "issueKey" in input ? input.issueKey : void 0;
   const jira = {
@@ -2390,9 +2390,9 @@ async function rovoReadIssue(input, configuredToken, accountId, deps, canReadAsU
       })
     }, { ...deps, jira });
     const payload = JSON.parse(response.body);
-    return payload.result?.structuredContent ?? { status: "denied", message: "JiraGuard could not process this request." };
+    return payload.result?.structuredContent ?? { status: "denied", message: "JeeraGuard could not process this request." };
   } catch {
-    return { status: "error", message: "JiraGuard could not process this request." };
+    return { status: "error", message: "JeeraGuard could not process this request." };
   }
 }
 
@@ -2581,7 +2581,7 @@ async function ensureProofAgent(store2, spec) {
     return;
   }
   if (!TOKEN_HASH.test(spec.tokenHash) || !isProjectKey(spec.project) || spec.name.trim() === "") {
-    throw new Error("JiraGuard proof agent is not configured.");
+    throw new Error("JeeraGuard proof agent is not configured.");
   }
   const existing = await store2.getAgentByHash(spec.tokenHash);
   if (existing) {
@@ -3123,7 +3123,7 @@ async function mcpHandler(request) {
     return {
       statusCode: 500,
       headers: { "Content-Type": ["application/json"] },
-      body: JSON.stringify({ error: "JiraGuard proof agent is not configured." })
+      body: JSON.stringify({ error: "JeeraGuard proof agent is not configured." })
     };
   }
   return handleMcp(request, { store, jira: createCloudJira(requestJira) });

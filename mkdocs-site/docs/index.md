@@ -1,6 +1,6 @@
-# JiraGuard
+# JeeraGuard
 
-JiraGuard is a Forge app for Jira Cloud that lets AI agents read issues and propose writes
+JeeraGuard is a Forge app for Jira Cloud that lets AI agents read issues and propose writes
 under a site administrator's policy. Every call is checked against the agent's allowed
 projects and tools, writes can be held for approval, and outcomes are recorded in an audit
 log.
