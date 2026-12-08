@@ -142,6 +142,44 @@ shared across installations of the same Forge app environment. A token
 created on one site doesn't create an agent on another. Use a separate app
 or environment for each site.
 
+If Rovo Chat isn't available on your Jira site, you can use a Forge demo
+development site. It includes Jira and Rovo with sample data and is separate
+from your existing site.
+
+Install the latest Forge CLI and log in with your Atlassian account:
+
+```bash
+npm install -g @forge/cli@latest
+forge login
+```
+
+Provision a demo site:
+
+```bash
+forge site provision
+```
+
+Wait for the command to display the site URL and an active status. If the
+command times out, provisioning may continue in the background; run the
+same command again later to check its status.
+
+From `product/`, deploy JiraGuard and install it on the demo site:
+
+```bash
+npm run deploy
+forge install --demo-site --product jira -e development
+```
+
+Open the demo-site URL and sign in. Create or choose a test issue on that
+site, then follow the agent configuration steps below. In Rovo Chat, open
+the agent selector, choose **Browse agents**, and search for
+**JiraGuard Reader**.
+
+Demo sites are active for 90 days by default. Each developer can have one
+active demo site. For details and troubleshooting, see
+[Atlassian's demo-site guide](https://developer.atlassian.com/platform/forge/provision-a-demo-development-site/).
+
+
 ### 7. Make sure there is an issue to read
 
 The smoke test searches the first allowed project. If that project has no issues, create a test issue in Jira and note its key. A key looks like `SPIKE-1`.
