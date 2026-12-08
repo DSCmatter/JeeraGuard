@@ -1,19 +1,41 @@
-/* Atlassian design tokens, so the frame sits inside Jira without looking foreign. */
-
 :root {
-  --text: #172b4d;
-  --text-subtle: #44546f;
-  --text-muted: #626f86;
-  --border: #dfe1e6;
-  --surface: #ffffff;
-  --surface-sunken: #f7f8f9;
-  --primary: #0c66e4;
-  --primary-hover: #0055cc;
-  --danger: #ca3521;
-  --focus: #388bff;
+  color-scheme: light dark;
+  --text: light-dark(#172b4d, #dee4ea);
+  --text-subtle: light-dark(#44546f, #b6c2cf);
+  --text-muted: light-dark(#626f86, #9fadbc);
+  --border: light-dark(#dfe1e6, #454f59);
+  --border-input: #8590a2;
+  --surface: light-dark(#ffffff, #1d2125);
+  --surface-sunken: light-dark(#f7f8f9, #161a1d);
+  --neutral: light-dark(rgba(9, 30, 66, 0.08), #30363d);
+  --neutral-hover: light-dark(rgba(9, 30, 66, 0.14), #3d444c);
+  --neutral-badge: light-dark(#f1f2f4, #30363d);
+  --primary: light-dark(#0c66e4, #85b8ff);
+  --primary-hover: light-dark(#0055cc, #b3d4ff);
+  --danger: light-dark(#ca3521, #f87168);
+  --danger-hover: light-dark(#ae2a19, #fd9891);
+  --text-on-solid: light-dark(#ffffff, #161a1d);
+  --focus: light-dark(#388bff, #85b8ff);
+  --error-text: light-dark(#5d1f1a, #ffd5d2);
+  --error-surface: light-dark(#ffebe6, #5d1f1a);
+  --error-border: light-dark(#ffbdad, #ae2a19);
+  --warning-text: light-dark(#533f04, #f8e6a0);
+  --warning-surface: light-dark(#fff7d6, #533f04);
+  --warning-border: light-dark(#ffe380, #946f00);
+  --success-text: light-dark(#164b35, #baf3db);
+  --success-surface: light-dark(#dcfff1, #164b35);
+  --success-border: light-dark(#baf3db, #388b66);
   --radius: 3px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+:root[data-color-mode="light"] {
+  color-scheme: light;
+}
+
+:root[data-color-mode="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -116,7 +138,7 @@ body {
   font: inherit;
   color: inherit;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius);
 }
 
@@ -198,18 +220,18 @@ body {
   font: inherit;
   font-weight: 500;
   color: var(--text);
-  background: rgba(9, 30, 66, 0.08);
+  background: var(--neutral);
   border: 0;
   border-radius: var(--radius);
   cursor: pointer;
 }
 
 .button:hover {
-  background: rgba(9, 30, 66, 0.14);
+  background: var(--neutral-hover);
 }
 
 .button-primary {
-  color: #ffffff;
+  color: var(--text-on-solid);
   background: var(--primary);
 }
 
@@ -218,12 +240,12 @@ body {
 }
 
 .button-danger {
-  color: #ffffff;
+  color: var(--text-on-solid);
   background: var(--danger);
 }
 
 .button-danger:hover {
-  background: #ae2a19;
+  background: var(--danger-hover);
 }
 
 .button-subtle {
@@ -232,7 +254,7 @@ body {
 }
 
 .button-subtle:hover {
-  background: rgba(9, 30, 66, 0.08);
+  background: var(--neutral);
 }
 
 .button:focus-visible {
@@ -256,21 +278,21 @@ body {
 }
 
 .notice-error {
-  color: #5d1f1a;
-  background: #ffebe6;
-  border-color: #ffbdad;
+  color: var(--error-text);
+  background: var(--error-surface);
+  border-color: var(--error-border);
 }
 
 .notice-warning {
-  color: #533f04;
-  background: #fff7d6;
-  border-color: #ffe380;
+  color: var(--warning-text);
+  background: var(--warning-surface);
+  border-color: var(--warning-border);
 }
 
 .notice-success {
-  color: #164b35;
-  background: #dcfff1;
-  border-color: #baf3db;
+  color: var(--success-text);
+  background: var(--success-surface);
+  border-color: var(--success-border);
 }
 
 .notice-head {
@@ -389,7 +411,7 @@ body {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-subtle);
-  background: #f1f2f4;
+  background: var(--neutral-badge);
   border-radius: var(--radius);
   white-space: nowrap;
 }
@@ -397,22 +419,22 @@ body {
 .status-active,
 .status-allowed,
 .status-approved {
-  color: #164b35;
-  background: #dcfff1;
+  color: var(--success-text);
+  background: var(--success-surface);
 }
 
 .status-revoked,
 .status-denied,
 .status-rejected,
 .status-auth_failed {
-  color: #5d1f1a;
-  background: #ffebe6;
+  color: var(--error-text);
+  background: var(--error-surface);
 }
 
 .status-pending,
 .status-claimed,
 .status-uncertain,
 .status-flagged {
-  color: #533f04;
-  background: #fff7d6;
+  color: var(--warning-text);
+  background: var(--warning-surface);
 }

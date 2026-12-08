@@ -8,6 +8,7 @@ import "./styles.css";
 const host = document.getElementById("root");
 if (host) {
   const root = createRoot(host);
+  void view.theme.enable().catch(() => undefined);
   function render(Panel) {
     root.render(<React.StrictMode><Panel /></React.StrictMode>);
   }
