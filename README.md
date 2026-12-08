@@ -4,6 +4,8 @@ JeeraGuard gives Jira Cloud admins control over what AI agents can read and chan
 
 Built on Atlassian Forge for Codegeist 2026. [MIT license](LICENSE).
 
+See the [JeeraGuard documentation](https://dscmatter.me/JeeraGuard/) for the user guide, developer guide, and policies.
+
 ## Try it in Jira
 
 Use a Jira Cloud test site, a project with a disposable issue, and a Jira admin for setup and approvals. Ask the app owner for the Forge installation link, or use the developer setup below. From the link, select your test site and Jira, then review and grant the requested permissions.

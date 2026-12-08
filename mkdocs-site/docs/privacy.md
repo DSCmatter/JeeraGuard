@@ -54,4 +54,4 @@ projects are not readable by that agent.
 
 ## Contact
 
-Questions about this policy can be sent to vasant.mogia@pisionics.tech.
+Questions about this policy can be sent to [vasantmogia05@gmail.com](mailto:vasantmogia05@gmail.com).

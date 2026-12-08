@@ -1,7 +1,7 @@
 # Terms of service
 
 These terms govern the use of JeeraGuard on a Jira Cloud site. JeeraGuard is operated by
-Vasant Mogia, Psionics. Questions can be sent to vasant.mogia@pisionics.tech.
+Vasant Mogia, Psionics. Questions can be sent to [vasantmogia05@gmail.com](mailto:vasantmogia05@gmail.com).
 
 ## Description of the service
 
@@ -40,4 +40,4 @@ terms.
 
 ## Contact
 
-Questions about these terms can be sent to vasant.mogia@pisionics.tech.
+Questions about these terms can be sent to [vasantmogia05@gmail.com](mailto:vasantmogia05@gmail.com).
