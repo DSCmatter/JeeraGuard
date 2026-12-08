@@ -23,5 +23,3 @@ Under **Rate limits**, set the agent's read quota, write quota, and window lengt
 ## Grant issue creation
 
 Grant `jira_create_issue` to agents that need to create issues. The call takes a project key, a summary, and either `issueType` for a name or `issueTypeId` for an ID. The description is optional. The agent's project scope and write mode apply. See the [MCP tool specification](MCP_TOOL_SPEC.md#tools).
-
-See the [Phase 10 requirements check](REQUIREMENTS_CHECK.md#phase-10-acceptance) for development deployment and acceptance status.
