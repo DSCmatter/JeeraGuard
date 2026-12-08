@@ -1,22 +1,22 @@
 # Privacy policy
 
-This policy explains how JiraGuard handles information when it is installed on a Jira
-Cloud site. JiraGuard runs entirely on Atlassian's Forge platform. It does not operate its
+This policy explains how JeeraGuard handles information when it is installed on a Jira
+Cloud site. JeeraGuard runs entirely on Atlassian's Forge platform. It does not operate its
 own servers and does not send Jira content to a service controlled by the app owner.
 
 ## Information the app accesses
 
-With permission granted by the site administrator, JiraGuard reads Jira issues in the
+With permission granted by the site administrator, JeeraGuard reads Jira issues in the
 projects configured in an agent's policy. It calls the Jira REST API through Forge and does
 not access other Atlassian sites, products, or projects outside that policy.
 
 Issue descriptions are treated as untrusted content. Before an agent receives them,
-JiraGuard wraps them with provenance and flags text that looks like injected instructions.
+JeeraGuard wraps them with provenance and flags text that looks like injected instructions.
 The agent cannot use that text to bypass its policy.
 
 ## Information the app stores
 
-JiraGuard stores the following in the site's Forge Key-Value Store:
+JeeraGuard stores the following in the site's Forge Key-Value Store:
 
 - **Agent registry:** agent ID, name, description, allowed projects, allowed tools, write
   mode, status, and a SHA-256 hash of the agent token.

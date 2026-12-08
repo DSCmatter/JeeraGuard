@@ -112,7 +112,7 @@ export async function mcpHandler(request: WebtriggerRequest): Promise<Webtrigger
     return {
       statusCode: 500,
       headers: { "Content-Type": ["application/json"] },
-      body: JSON.stringify({ error: "JiraGuard proof agent is not configured." }),
+      body: JSON.stringify({ error: "JeeraGuard proof agent is not configured." }),
     };
   }
   return handleMcp(request, { store, jira: createCloudJira(requestJira) });

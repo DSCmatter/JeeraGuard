@@ -7,7 +7,7 @@ export async function issueActivity(
   mayView: (issueKey: string) => Promise<boolean>,
 ) {
   if (!isActivityIssueKey(issueKey) || !(await mayView(issueKey))) {
-    return { error: "JiraGuard could not load activity for this issue." };
+    return { error: "JeeraGuard could not load activity for this issue." };
   }
   const events = await store.recentIssueActivity(issueKey);
   const ids = new Set(events.map((event) => event.agentId));

@@ -24,13 +24,13 @@ export async function rovoReadIssue(
         requestId: `rovo:${randomUUID()}`,
       });
     } catch {
-      return { status: "error", message: "JiraGuard could not process this request." };
+      return { status: "error", message: "JeeraGuard could not process this request." };
     }
-    return { status: "denied", message: "JiraGuard is not configured for this request." };
+    return { status: "denied", message: "JeeraGuard is not configured for this request." };
   }
   const issueKey = typeof input === "object" && input !== null && "issueKey" in input
     ? (input as { issueKey?: unknown }).issueKey : undefined;
-  // The JiraGuard policy and validation run before this wrapper calls Jira.
+  // The JeeraGuard policy and validation run before this wrapper calls Jira.
   const jira = {
     ...deps.jira,
     async getIssue(key: string, fields: string[]) {
@@ -46,8 +46,8 @@ export async function rovoReadIssue(
         params: { name: "jira_get_issue", arguments: { issueKey } } }),
     }, { ...deps, jira });
     const payload = JSON.parse(response.body) as { result?: { structuredContent?: unknown }; error?: unknown };
-    return payload.result?.structuredContent ?? { status: "denied", message: "JiraGuard could not process this request." };
+    return payload.result?.structuredContent ?? { status: "denied", message: "JeeraGuard could not process this request." };
   } catch {
-    return { status: "error", message: "JiraGuard could not process this request." };
+    return { status: "error", message: "JeeraGuard could not process this request." };
   }
 }

@@ -36,8 +36,16 @@ describe("approval queue", () => {
       if (!result.ok) assert.match(result.reason, /Jira applied this write.*completion audit/);
       assert.equal(attempts, 2);
       assert.equal(transitions(), 1);
-      assert.equal((await store.getPending(action.id))?.status, persistent ? "claimed" : "approved");
+      assert.equal((await store.getPending(action.id))?.status, persistent ? "uncertain" : "approved");
       assert.equal((await store.listAudits({ outcome: "approved" })).length, persistent ? 0 : 1);
+      const uncertain = await store.listAudits({ outcome: "uncertain" });
+      assert.equal(uncertain.length, persistent ? 1 : 0);
+      if (persistent) {
+        assert.equal(uncertain[0]?.requestId, action.id);
+        assert.equal(uncertain[0]?.reason, "completion_failed");
+        assert.equal((await listApprovalQueue(store))[0]?.status, "uncertain");
+        assert.equal((await rejectPending(store, action.id, "admin")).ok, false);
+      }
       assert.equal((await approvePending(store, jira, action.id, "admin")).ok, false);
       assert.equal(transitions(), 1);
     });

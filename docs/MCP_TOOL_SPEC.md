@@ -1,4 +1,4 @@
-# JiraGuard MCP Tool Specification
+# JeeraGuard MCP Tool Specification
 
 Design follows MCP server best practices: consistent `jira_` prefix, action-oriented names, concise descriptions, pagination on list tools, structured output, annotations, and actionable error messages. Transport: Streamable HTTP, stateless JSON.
 

@@ -15,7 +15,7 @@ export async function ensureProofAgent(store: RecordStore, spec: ProofSpec): Pro
     return;
   }
   if (!TOKEN_HASH.test(spec.tokenHash) || !isProjectKey(spec.project) || spec.name.trim() === "") {
-    throw new Error("JiraGuard proof agent is not configured.");
+    throw new Error("JeeraGuard proof agent is not configured.");
   }
   const existing = await store.getAgentByHash(spec.tokenHash);
   if (existing) {

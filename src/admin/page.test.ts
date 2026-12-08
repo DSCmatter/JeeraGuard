@@ -51,8 +51,8 @@ describe("admin page", () => {
       plugins: [bridgeStub],
     });
     require(outfile);
-    assert.match(globalThis.__adminHtml, /JiraGuard/);
-    assert.match(globalThis.__adminHtml, /Loading JiraGuard\./);
+    assert.match(globalThis.__adminHtml, /JeeraGuard/);
+    assert.match(globalThis.__adminHtml, /Loading JeeraGuard\./);
     assert.match(globalThis.__adminHtml, /Retry/);
   });
 });
