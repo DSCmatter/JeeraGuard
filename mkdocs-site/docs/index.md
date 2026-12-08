@@ -1,11 +1,15 @@
 # JeeraGuard
 
-JeeraGuard is a Forge app for Jira Cloud that lets AI agents read issues and propose writes
-under a site administrator's policy. Every call is checked against the agent's allowed
-projects and tools, writes can be held for approval, and outcomes are recorded in an audit
-log.
+JeeraGuard is a Forge app for Jira Cloud. Jira admins use it to decide which projects
+and tools each AI agent can use. They can hold proposed changes for approval and
+review outcomes in the audit log.
 
-This site publishes the app's privacy policy and terms of service:
+## Guides
+
+- [User guide](user-guide.md) for Jira admins and agent operators who want to connect an agent, review proposed changes, or inspect activity.
+- [Developer guide](developer-guide.md) for contributors who want to build the app, install it on a test site, or preview the docs.
+
+## Legal
 
 - [Privacy policy](privacy.md)
 - [Terms of service](terms.md)

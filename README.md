@@ -80,4 +80,4 @@ To include the held-comment check, use a test agent with write mode `approve` an
 - `product/src/frontend/` contains the Jira Custom UI. Run `npm run build` from `product/` to regenerate `product/static/admin-ui/`. The deploy script rebuilds the UI, and CI checks the generated files.
 - `product/manifest.yml` defines the Forge modules, runtime, and permissions.
 
-See the [architecture overview](docs/ARCHITECTURE.md), [MCP tool reference](docs/MCP_TOOL_SPEC.md), [privacy policy](https://dscmatter.github.io/JiraGuard/privacy/), and [terms of service](https://dscmatter.github.io/JiraGuard/terms/).
+See the [architecture overview](docs/ARCHITECTURE.md), [MCP tool reference](docs/MCP_TOOL_SPEC.md), [privacy policy](https://dscmatter.me/JeeraGuard/privacy/), and [terms of service](https://dscmatter.me/JeeraGuard/terms/).
