@@ -1,5 +1,3 @@
-# JeeraGuard
-
 ![JeeraGuard logo](docs/jeeraguard-logo.png)
 
 JeeraGuard gives Jira Cloud admins control over what AI agents can read and change. Give each agent a revocable token and a policy for projects, tools, and writes. Review proposed changes in Jira and see the outcome in the audit log.
