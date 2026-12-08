@@ -1,15 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
-         <loc>https://dscmatter.github.io/JiraGuard/</loc>
-         <lastmod>2026-11-28</lastmod>
+         <loc>https://dscmatter.me/JeeraGuard/</loc>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
-         <loc>https://dscmatter.github.io/JiraGuard/privacy/</loc>
-         <lastmod>2026-11-28</lastmod>
+         <loc>https://dscmatter.me/JeeraGuard/developer-guide/</loc>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
-         <loc>https://dscmatter.github.io/JiraGuard/terms/</loc>
-         <lastmod>2026-11-28</lastmod>
+         <loc>https://dscmatter.me/JeeraGuard/privacy/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://dscmatter.me/JeeraGuard/terms/</loc>
+         <lastmod>2026-12-08</lastmod>
+    </url>
+    <url>
+         <loc>https://dscmatter.me/JeeraGuard/user-guide/</loc>
+         <lastmod>2026-12-08</lastmod>
     </url>
 </urlset>
