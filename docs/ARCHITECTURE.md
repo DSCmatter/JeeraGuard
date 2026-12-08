@@ -1,7 +1,5 @@
 # JeeraGuard Architecture
 
-> Status: Draft. The 4 Nov 2026 spike measured hosting, `asApp()` attribution, and storage. Phase 1 records and the in-memory store match section 4. Phase 2 `decide` is `src/policy/decide.ts`. The product Forge app, its entity indexes, the admin page, and the Jira tools are not built. Items still marked **[VERIFY]** were not exercised.
-
 ## 1. Context and Goals
 
 AI agents reach Jira through MCP. JeeraGuard is a Forge app that sits between agents and Jira and enforces per-agent policy, human approval, content scanning and auditing. Everything runs on Forge (no external servers), which keeps data inside Atlassian's boundary and simplifies the security story.
@@ -153,15 +151,5 @@ permissions:
 - **Adversarial:** 50 cases: cross-project reads, tool not allowed, field not allowed, revoked token, malformed JSON-RPC, oversized inputs, injection corpus.
 - **Core test cases (for the demo):** (1) agent reads allowed project and comments; (2) agent write under `approve` is held, then approved and executed.
 - **Edge case:** malicious comment attempts to make the agent reassign an issue; guard flags it and the write is held for approval.
-
-## 9. Open items
-
-PRD §7 still tracks the non-blocking questions. The hosting spike is done. See the measurements below.
-
-## 10. Spike measurements, 4 Nov 2026
-
-The throwaway app is `spike/mcp-webtrigger`, Forge app `jiraguard-spike`, installed on `jiraguard.atlassian.net`. MCP Inspector `--cli --transport http` exited 0 for `initialize`, `tools/list`, and `tools/call` of `guard_whoami`. Responses were `application/json`. No `Mcp-Session-Id` was required. The same `initialize` without a bearer token returned HTTP 401 and `401: missing, invalid or revoked agent token.` Inspector negotiated protocol version `2025-11-25`.
-
-`@modelcontextprotocol/server` 2.4.0 loaded inside the Forge function (`sdk.loaded: true`). The handler did not use the SDK transport. It implemented `initialize`, `tools/list`, and `tools/call` directly.
 
 The site had no Jira projects. Creating one required `manage:jira-configuration`. After that scope was installed, `asApp()` created project SPIKE and issue SPIKE-1, then posted a comment whose author was the app.
