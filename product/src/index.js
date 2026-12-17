@@ -522,7 +522,7 @@ var LIMITS = {
   startAtMax: 1e3
 };
 var ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
-var DEFAULT_FIELDS = ["summary", "status", "assignee", "description", "issuetype"];
+var DEFAULT_ISSUE_FIELDS = ["summary", "status", "assignee", "description", "issuetype"];
 var HELD_PREFIX = "Held for approval (action ";
 var FAIL_CLOSED = "Denied: the call could not be checked. Retry later.";
 var JSON_HEADERS = {
@@ -564,7 +564,7 @@ var TOOLS = {
       if (typeof args.jql !== "string" || args.jql.length > LIMITS.jql) {
         return { ok: false, target, message: "jql must be a string of at most 1000 characters." };
       }
-      const fields = readFields(args.fields, DEFAULT_FIELDS);
+      const fields = readFields(args.fields, DEFAULT_ISSUE_FIELDS);
       if (!fields) {
         return { ok: false, target, message: "fields must be an array of strings." };
       }
@@ -595,7 +595,7 @@ var TOOLS = {
       if (!found.ok) {
         return found.result;
       }
-      const fields = readFields(found.args.fields, DEFAULT_FIELDS);
+      const fields = readFields(found.args.fields, DEFAULT_ISSUE_FIELDS);
       if (!fields) {
         return { ok: false, target: found.target, message: "fields must be an array of strings." };
       }
@@ -2393,7 +2393,7 @@ async function rovoReadIssue(input, configuredToken, accountId, deps, canReadAsU
         jsonrpc: "2.0",
         id: `rovo:${(0, import_node_crypto2.randomUUID)()}`,
         method: "tools/call",
-        params: { name: "jira_get_issue", arguments: { issueKey } }
+        params: { name: "jira_get_issue", arguments: { issueKey, fields: [...DEFAULT_ISSUE_FIELDS, "comment"] } }
       })
     }, { ...deps, jira });
     const payload = JSON.parse(response.body);

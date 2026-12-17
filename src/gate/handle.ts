@@ -90,7 +90,7 @@ const LIMITS = {
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 
-const DEFAULT_FIELDS = ["summary", "status", "assignee", "description", "issuetype"] as const;
+export const DEFAULT_ISSUE_FIELDS = ["summary", "status", "assignee", "description", "issuetype"] as const;
 
 const HELD_PREFIX = "Held for approval (action ";
 
@@ -189,7 +189,7 @@ const TOOLS: Record<ToolName, ToolSpec> = {
       if (typeof args.jql !== "string" || args.jql.length > LIMITS.jql) {
         return { ok: false, target, message: "jql must be a string of at most 1000 characters." };
       }
-      const fields = readFields(args.fields, DEFAULT_FIELDS);
+      const fields = readFields(args.fields, DEFAULT_ISSUE_FIELDS);
       if (!fields) {
         return { ok: false, target, message: "fields must be an array of strings." };
       }
@@ -220,7 +220,7 @@ const TOOLS: Record<ToolName, ToolSpec> = {
       if (!found.ok) {
         return found.result;
       }
-      const fields = readFields(found.args.fields, DEFAULT_FIELDS);
+      const fields = readFields(found.args.fields, DEFAULT_ISSUE_FIELDS);
       if (!fields) {
         return { ok: false, target: found.target, message: "fields must be an array of strings." };
       }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { handleMcp, type GateDeps } from "../gate/handle.ts";
+import { DEFAULT_ISSUE_FIELDS, handleMcp, type GateDeps } from "../gate/handle.ts";
 
 // The token is supplied only by server-side configuration, never by the model.
 export async function rovoReadIssue(
@@ -43,7 +43,7 @@ export async function rovoReadIssue(
       method: "POST",
       headers: { authorization: [`Bearer ${configuredToken}`] },
       body: JSON.stringify({ jsonrpc: "2.0", id: `rovo:${randomUUID()}`, method: "tools/call",
-        params: { name: "jira_get_issue", arguments: { issueKey } } }),
+        params: { name: "jira_get_issue", arguments: { issueKey, fields: [...DEFAULT_ISSUE_FIELDS, "comment"] } } }),
     }, { ...deps, jira });
     const payload = JSON.parse(response.body) as { result?: { structuredContent?: unknown }; error?: unknown };
     return payload.result?.structuredContent ?? { status: "denied", message: "JeeraGuard could not process this request." };

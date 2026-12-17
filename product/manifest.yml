@@ -4,7 +4,7 @@ modules:
     name: Read a Jira issue with JeeraGuard
     function: rovo-read
     actionVerb: GET
-    description: Read an issue subject to JeeraGuard agent policy and the user's Jira access.
+    description: Read an issue and its visible comments subject to JeeraGuard policy and Jira access.
     inputs:
       issueKey:
         title: Issue key

@@ -52,6 +52,7 @@ export default function App() {
   const [rateLimit, setRateLimit] = useState(null);
   const [allowLabels, setAllowLabels] = useState(false);
   const [injectionMode, setInjectionMode] = useState("annotate");
+  const [showRevoked, setShowRevoked] = useState(false);
   const [auditAgent, setAuditAgent] = useState("");
   const [auditOutcome, setAuditOutcome] = useState("");
   const [auditFrom, setAuditFrom] = useState("");
@@ -348,8 +349,14 @@ export default function App() {
                     </button>
                   </div>
                 </section>
+                {desk.agents.some((agent) => agent.status === "revoked") ? (
+                  <label className="check">
+                    <input type="checkbox" checked={showRevoked} onChange={(event) => setShowRevoked(event.target.checked)} />
+                    Show revoked agents
+                  </label>
+                ) : null}
                 {desk.agents.length === 0 ? <p className="muted">No agents yet.</p> : null}
-                {desk.agents.map((agent) => (
+                {desk.agents.filter((agent) => showRevoked || agent.status === "active").map((agent) => (
                   <AgentRow
                     key={agent.id}
                     agent={agent}
@@ -585,6 +592,7 @@ export default function App() {
 }
 
 function AgentRow({ agent, toolChoices, writeModes, onRevoke, onSave, locked }) {
+  const active = agent.status === "active";
   const policyKey =
     agent.policy.kind === "set"
       ? `${agent.policy.allowedProjects.join(",")}|${agent.policy.allowedTools.join(",")}|${agent.policy.writeMode}|${agent.policy.allowLabels}|${agent.policy.injectionMode}|${JSON.stringify(agent.policy.rateLimit)}`
@@ -597,19 +605,23 @@ function AgentRow({ agent, toolChoices, writeModes, onRevoke, onSave, locked }) 
       </div>
       {agent.description ? <p className="muted">{agent.description}</p> : null}
       <p className="muted">{agent.lastUsedAt ? `Last use ${agent.lastUsedAt}` : "No calls yet"}</p>
-      <PolicyDraft
-        key={`${agent.id}:${policyKey}`}
-        agent={agent}
-        toolChoices={toolChoices}
-        writeModes={writeModes}
-        onSave={onSave}
-        locked={locked}
-      />
-      <div className="actions">
-        <button type="button" className="button button-danger" disabled={locked} onClick={onRevoke}>
-          Revoke
-        </button>
-      </div>
+      {active ? (
+        <>
+          <PolicyDraft
+            key={`${agent.id}:${policyKey}`}
+            agent={agent}
+            toolChoices={toolChoices}
+            writeModes={writeModes}
+            onSave={onSave}
+            locked={locked}
+          />
+          <div className="actions">
+            <button type="button" className="button button-danger" disabled={locked} onClick={onRevoke}>
+              Revoke
+            </button>
+          </div>
+        </>
+      ) : null}
     </section>
   );
 }

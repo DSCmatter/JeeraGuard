@@ -67,19 +67,3 @@ Errors should tell the agent what to do next, without leaking existence of forbi
 | Injection blocked | `Part of this issue's text was withheld because it looked like instructions aimed at AI agents. Summary fields are still available.` |
 | Auth | `401: missing, invalid or revoked agent token.` |
 
-## Evaluation Plan (per MCP builder guidance)
-
-Create ~10 read-only evaluation questions against a seeded Jira dev site once tools work. Each must be independent, require multiple tool calls, have a single verifiable answer, and be stable over time. Seed data should be fixed and documented in the repo.
-
-Example question shapes (fill in answers only after solving them yourself against the seeded site):
-1. Which issues in project A labeled `release-blocker` are still unassigned? (search + get)
-2. What is the oldest open bug in project A whose comments mention a specific component name?
-3. Given agent policy X, which of these five issue keys can the agent open? (policy awareness via `guard_whoami` + attempts)
-
-Separate **security evaluations** (adversarial cases from ARCHITECTURE §8) should be run as automated tests, not as LLM evals.
-
-## Implementation notes
-
-- TypeScript with the current stable MCP TypeScript SDK (v2: `@modelcontextprotocol/server`), Zod schemas, stateless JSON transport. The 4 Nov 2026 spike loaded `@modelcontextprotocol/server` 2.4.0 inside a Forge function. The spike handler was hand-written JSON-RPC, not the SDK transport. Zod was not included.
-- Test with MCP Inspector before testing with real clients.
-- Keep tool descriptions short; agents choose tools from them.
