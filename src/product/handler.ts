@@ -139,7 +139,7 @@ async function requestJiraAsUser(path: string): Promise<JiraHttp> {
   if (withFields) {
     const issueKey = decodeURIComponent(withFields[1]);
     const fields = decodeURIComponent(withFields[2]);
-    return asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=${fields}`, { headers: { Accept: "application/json" } });
+    return asUser().requestJira(route`/rest/api/3/issue/${issueKey}?fields=${fields}&expand=names`, { headers: { Accept: "application/json" } });
   }
   const issue = /^\/issue\/([^/]+)$/.exec(path);
   if (issue) {

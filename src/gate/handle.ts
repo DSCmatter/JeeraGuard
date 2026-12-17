@@ -30,7 +30,7 @@ export type WebtriggerResponse = {
   body: string;
 };
 
-export type IssueView = { key: string; fields: Record<string, Json> };
+export type IssueView = IssueProse;
 
 export type SearchPage = {
   issues: IssueView[];
@@ -90,7 +90,8 @@ const LIMITS = {
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
 
-export const DEFAULT_ISSUE_FIELDS = ["summary", "status", "assignee", "description", "issuetype"] as const;
+const DEFAULT_ISSUE_FIELDS = ["summary", "status", "assignee", "description", "issuetype"] as const;
+export const ALL_ISSUE_FIELDS = "*all";
 
 const HELD_PREFIX = "Held for approval (action ";
 
@@ -1215,7 +1216,7 @@ function withGuard(call: ToolCall, result: Envelope, mode: InjectionMode): Envel
       if (!isIssueProse(result.data)) {
         return result;
       }
-      const guarded = guardIssueList([result.data], mode);
+      const guarded = guardIssueList([result.data], mode, call.fields.includes(ALL_ISSUE_FIELDS));
       const issue = guarded.issues[0];
       if (!issue) {
         return result;

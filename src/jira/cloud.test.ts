@@ -71,6 +71,22 @@ describe("cloud jira", () => {
     assert.deepEqual(paths, ["/issue/SPIKE-1", "/issue/SPIKE-1?fields=summary,status"]);
   });
 
+  it("keeps field names for values Jira returned in a full issue read", async () => {
+    const request: JiraRequest = async (path) => {
+      assert.equal(path, "/issue/SPIKE-1?fields=*all");
+      return http(200, JSON.stringify({
+        key: "SPIKE-1",
+        fields: { labels: [], customfield_10001: "Demo", customfield_10002: null },
+        names: { labels: "Labels", customfield_10001: "Release", customfield_10002: "Reviewer", customfield_10003: "Absent" },
+      }));
+    };
+    assert.deepEqual(await createCloudJira(request).getIssue("SPIKE-1", ["*all"]), {
+      key: "SPIKE-1",
+      fields: { labels: [], customfield_10001: "Demo", customfield_10002: null },
+      fieldNames: { labels: "Labels", customfield_10001: "Release", customfield_10002: "Reviewer" },
+    });
+  });
+
   it("sends the search jql and reads issue keys", async () => {
     const paths: string[] = [];
     const request: JiraRequest = async (path, init) => {

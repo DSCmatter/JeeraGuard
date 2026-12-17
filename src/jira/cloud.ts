@@ -150,7 +150,10 @@ function issueFrom(payload: unknown): IssueView {
     throw new Error("Jira issue has no key");
   }
   const fields = isRecord(payload.fields) ? (payload.fields as Record<string, Json>) : {};
-  return { key: payload.key, fields };
+  if (!isRecord(payload.names)) return { key: payload.key, fields };
+  const fieldNames = Object.fromEntries(Object.entries(payload.names)
+    .filter((entry): entry is [string, string] => typeof entry[1] === "string" && Object.hasOwn(fields, entry[0])));
+  return { key: payload.key, fields, fieldNames };
 }
 
 function transitionsFrom(payload: unknown): TransitionChoice[] {
