@@ -4,6 +4,13 @@ JeeraGuard gives Jira Cloud admins control over what AI agents can read and chan
 
 Built on Atlassian Forge for Codegeist 2026. [MIT license](LICENSE).
 
+<a href="https://youtu.be/NMk6d3TNA6A">
+  <img src="docs/images/youtube-thumbnail-cute.png" alt="JeeraGuard Codegeist demo thumbnail" width="420">
+  <br>
+  
+  <strong>▶ Play demo on YouTube</strong>
+</a>
+
 See the [JeeraGuard documentation](https://dscmatter.me/JeeraGuard/) for the user guide, developer guide, and policies.
 
 ## Try it in Jira
@@ -12,11 +19,7 @@ Use a Jira Cloud test site, a project with a disposable issue, and a Jira admin 
 
 Open **Apps → JeeraGuard**. The app follows your Jira appearance setting, including dark mode.
 
-### Read an issue in Rovo
-
-On a Rovo-enabled site where a developer has configured the reader, open **Rovo Chat**, select **Browse agents**, and choose **JeeraGuard Reader**. Ask it to read a test issue such as `DEMO-1`. Replace that key with one from your site.
-
-The reader checks both your Jira access and its own JeeraGuard policy. Ask for an issue you can read outside the reader's allowed projects to see the policy deny the request. The Rovo reader is read-only.
+![JeeraGuard Agents tab with the form for setting an agent's projects, write mode, rate limits, and tools](docs/images/Overview.png)
 
 ### Review an MCP agent's proposed change
 
@@ -24,9 +27,22 @@ The reader checks both your Jira access and its own JeeraGuard policy. Ask for a
 2. Copy **Endpoint URL** and the token from the one-time banner. In your Model Context Protocol (MCP) client, use the URL as a remote HTTP endpoint and send the token in the `Authorization: Bearer <AGENT_TOKEN>` header. Store the token in the client's secret store when available.
 3. Call `guard_whoami` to confirm the saved policy. Read the test issue with `jira_get_issue`, then call `jira_add_comment` with the same issue key and a harmless body such as `JeeraGuard demo comment.` The result is `pending_approval`.
 4. Open **Approvals** in JeeraGuard. Review the proposed comment and select **Approve** to post it. Select **Reject** to leave the issue unchanged.
+
+   ![Approvals tab with a proposed Jira comment and Approve and Reject buttons](docs/images/Approval.png)
+
 5. Open **Audit** to verify the outcome. On the issue itself, open **JeeraGuard activity** to see recent agent events. To end the demo, revoke the agent from **Agents**.
 
+   ![Audit tab with filters and recent agent events, including the approved comment](docs/images/Audit.png)
+
 See the [admin guide](docs/ADMIN_GUIDE.md) for audit exports, rate limits, and injection handling.
+
+### Read an issue in Rovo
+
+On a Rovo-enabled site where a developer has configured the reader, open **Rovo Chat**, select **Browse agents**, and choose **JeeraGuard Reader**. Ask it to read a test issue such as `DEMO-1`. Replace that key with one from your site.
+
+The reader checks both your Jira access and its own JeeraGuard policy. Ask for an issue you can read outside the reader's allowed projects to see the policy deny the request. The Rovo reader is read-only.
+
+![JeeraGuard Reader summarizes issue TEST-3 and its recent comments in Rovo Chat](docs/images/rovo%20agent.png)
 
 ## Build and demo it as a developer
 
